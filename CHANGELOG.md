@@ -4,6 +4,13 @@
 # Assessment tool
 
 ---
+### v2.2.5
+> Updated: 30.11.2026
+1. Update Filament to 5.12.2 (GHSA-j9c5-cjrv-grm4: RichEditor XSS) and livewire/livewire to 4.4.10
+2. Update Symfony components to 8.1.12/8.1.13 (CVE-2026-133743, CVE-2026-133746, CVE-2026-133751, CVE-2026-133754, CVE-2026-133756)
+3. Update league/csv to 9.29.1 (GHSA-m9j4-54gj-jvf8)
+
+---
 ### v2.2.4
 > Updated: 23.11.2026
 1. Remove unused `lang/en.json` translations
