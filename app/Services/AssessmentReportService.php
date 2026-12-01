@@ -29,6 +29,8 @@ class AssessmentReportService
 
     private readonly ?Rater $rater;
 
+    private ?array $externalRaterIds = null;
+
     private const MIN_GROUP_SIZE = 3;
 
     public function __construct(
@@ -70,11 +72,21 @@ class AssessmentReportService
 
     public function responses(): ?Collection
     {
+        if ($this->raterId) {
+            return $this->assessment->responses->where('rater_id', $this->raterId);
+        }
+
+        // Self report: exclude answers from external assessors on this assessment
         return $this->assessment->responses
-            ->when(
-                $this->raterId,
-                fn ($responses) => $responses->where('rater_id', $this->raterId)
-            );
+            ->whereNotIn('rater_id', $this->externalRaterIds());
+    }
+
+    private function externalRaterIds(): array
+    {
+        return $this->externalRaterIds ??= AssessmentRater::query()
+            ->where('assessment_id', $this->assessmentId)
+            ->pluck('rater_id')
+            ->all();
     }
 
     public function scaleOptions(): array
@@ -438,15 +450,22 @@ class AssessmentReportService
 
         $responses = $this->assessment()
             ->responses
-            ->whereNotNull('rater_id')
+            ->whereIn('rater_id', $this->externalRaterIds())
             ->loadMissing([
                 'question.node',
                 'scaleOption',
                 'rater',
             ]);
 
+        $nodesById = $this->nodes()->keyBy('id');
+
+        // Feedback is reported per standard: leaf (competency) questions roll up to their parent.
         return $responses
-            ->groupBy('question.node_id')
+            ->groupBy(function ($response) use ($nodesById) {
+                $node = $nodesById->get($response->question?->node_id);
+
+                return $node && $node->children->isEmpty() ? $node->parent_id : $node?->id;
+            })
             ->map(function (Collection $standardResponses) use ($assessmentRaters) {
 
                 $scoresByType = $standardResponses
@@ -510,41 +529,40 @@ class AssessmentReportService
                         ];
                     });
 
-                $comments = $standardResponses
-                    ->pluck('textarea')
-                    ->filter()
-                    ->shuffle()
-                    ->values();
-
                 return [
                     'scores_by_type' => $scoresByType,
                     'groups' => $groups,
-                    'comments' => $comments,
                 ];
             });
+    }
+
+    /**
+     * External assessor comments keyed by the node the question belongs to (competency).
+     * Hidden unless APP_SHOW_RATER_COMMENTS is enabled.
+     */
+    public function raterCommentsByNode(): Collection
+    {
+        if (! config('app.show_rater_comments')) {
+            return collect();
+        }
+
+        return $this->assessment()
+            ->responses
+            ->whereIn('rater_id', $this->externalRaterIds())
+            ->loadMissing('question')
+            ->filter(fn ($response) => filled($response->textarea))
+            ->groupBy(fn ($response) => $response->question?->node_id)
+            ->map(fn (Collection $responses) => $responses->pluck('textarea')->shuffle()->values());
     }
 
     public function averageRaterScoreForStandard(Node $standard): ?float
     {
         $responses = $this->assessment()
             ->responses
-            ->whereNotNull('rater_id')
-            ->filter(fn ($response) =>
-                $response->question?->node_id === $standard->id
-                && $response->question?->response_type === ResponseType::TYPE_SCALE->value
-                && $response->scaleOption
-            );
+            ->whereIn('rater_id', $this->externalRaterIds())
+            ->filter(fn ($response) => $response->scaleOption);
 
-        if ($responses->isEmpty()) {
-            return null;
-        }
-
-        return round(
-            $responses->avg(
-                fn ($response) => (int) $response->scaleOption->value
-            ),
-            1
-        );
+        return $this->averageForNode($standard, $responses);
     }
 
     private function childNodesHaveRaterQuestions(Node $node): bool

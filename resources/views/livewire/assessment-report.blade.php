@@ -298,27 +298,6 @@
                                 </div>
                             @endif
                         @endif
-                    @php
-                        $feedback = $raterFeedback->get($node->id);
-                    @endphp
-                    @if($feedback && $feedback['comments']->isNotEmpty())
-
-                        <h5 class="nhsuk-heading-xs">
-                            360 feedback:
-                        </h5>
-
-                        <div class="nhsuk-u-margin-bottom-4">
-
-                            @foreach($feedback['comments'] as $comment)
-
-                                <div class="nhsuk-body nhsuk-u-margin-bottom-2">
-                                    {{ $comment }}
-                                </div>
-
-                            @endforeach
-
-                        </div>
-                    @endif
 
                 @endif
 
@@ -376,6 +355,17 @@
                                         </div>
                                     @endif
 
+                                    @php
+                                        $nodeRaterComments = $raterComments->get($node->id);
+                                    @endphp
+                                    @if ($loop->last && $nodeRaterComments && $nodeRaterComments->isNotEmpty())
+                                        <div class="nhsuk-u-margin-top-3">
+                                            <strong>360 feedback:</strong>
+                                            @foreach ($nodeRaterComments as $comment)
+                                                <div class="nhsuk-u-margin-top-2">{{ $comment }}</div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                     {{-- Node signpost stays inside the question list item --}}
                                     @if ($loop->first && !empty($nodeSignposts))
                                         <x-signpost-banner

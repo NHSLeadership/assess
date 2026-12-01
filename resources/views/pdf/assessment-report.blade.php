@@ -271,27 +271,6 @@ if (!empty(Auth()?->user()?->user_id)) {
             <img src="{{ data_get($barImages, $chart['id']) }}" class="bar-chart-img" alt="Bar chart">
         @endif
 
-        @php
-            $feedback = $raterFeedback->get($node->id);
-        @endphp
-        @if($feedback && $feedback['comments']->isNotEmpty())
-
-            <h5 class="nhsuk-heading-xs">
-                360 feedback:
-            </h5>
-
-            <div class="nhsuk-u-margin-bottom-4">
-
-                @foreach($feedback['comments'] as $comment)
-
-                    <div class="nhsuk-body nhsuk-u-margin-bottom-2">
-                        {{ $comment }}
-                    </div>
-
-                @endforeach
-
-            </div>
-        @endif
     @endif
 
 
@@ -334,6 +313,17 @@ if (!empty(Auth()?->user()?->user_id)) {
                         @endif
                     @endif
                     <br>
+                    @php
+                        $nodeRaterComments = $raterComments->get($node->id);
+                    @endphp
+                    @if ($loop->last && $nodeRaterComments && $nodeRaterComments->isNotEmpty())
+                        <div style="margin-top: 10px;">
+                            <strong>360 feedback:</strong>
+                            @foreach ($nodeRaterComments as $comment)
+                                <div style="margin-top: 5px;">{{ $comment }}</div>
+                            @endforeach
+                        </div>
+                    @endif
                     {{-- Show the node signpost once, inside the first question LI --}}
                     @if ($loop->first && !empty($nodeSignposts))
                         <x-signpost-banner

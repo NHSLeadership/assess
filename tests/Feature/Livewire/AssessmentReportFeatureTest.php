@@ -127,8 +127,9 @@ it('populates report data when framework and assessment are valid and submitted'
         'node_type_id' => $nodeType->id,
     ]);
 
-    // Mock the service that mount() instantiates
-    $service = Mockery::mock('overload:'.AssessmentReportService::class);
+    // Mock the service that mount() resolves from the container
+    $service = Mockery::mock(AssessmentReportService::class);
+    $this->app->bind(AssessmentReportService::class, fn () => $service);
     $service->shouldReceive('barChart')
         ->with($node, false)
         ->andReturn([
@@ -143,6 +144,7 @@ it('populates report data when framework and assessment are valid and submitted'
     $service->shouldReceive('nodes')->andReturn(collect([$node]));
     $service->shouldReceive('signpostsForNode')->with($node)->andReturn(['signpost']);
     $service->shouldReceive('raterFeedbackByStandard')->andReturn(collect());
+    $service->shouldReceive('raterCommentsByNode')->andReturn(collect());
 
     $component = new AssessmentReport;
     $component->mount($framework->id, $assessment->id);
@@ -281,6 +283,48 @@ it('returns responses for the assessment', function () {
             collect([$responseA->id, $responseB->id])->sort()->values()->all()
         );
 
+});
+
+it('excludes external assessor responses from the self report', function () {
+    $framework = Framework::factory()->create();
+
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    $node = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => NodeType::factory()->create()->id,
+    ]);
+    $question = Question::factory()->create(['node_id' => $node->id]);
+    $scale = Scale::factory()->create();
+    $scaleOption = ScaleOption::factory()->create(['scale_id' => $scale->id]);
+
+    $selfRater = Rater::factory()->create(['subject_id' => 1]);
+    $manager = Rater::factory()->create(['subject_id' => 1]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => RaterType::Manager->value,
+    ]);
+
+    $selfResponse = Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $selfRater->id,
+        'question_id' => $question->id,
+        'scale_option_id' => $scaleOption->id,
+    ]);
+    Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $question->id,
+        'scale_option_id' => $scaleOption->id,
+    ]);
+
+    $component = new AssessmentReport;
+    $component->assessmentId = $assessment->id;
+
+    expect($component->responses()->pluck('id')->all())->toBe([$selfResponse->id]);
 });
 
 it('returns the rater for the assessment', function () {

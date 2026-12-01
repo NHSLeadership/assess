@@ -65,6 +65,7 @@ class AssessmentReportPdfController extends Controller
             'isMobile' => false,
             'variantAttributeLabel' => $service->variantAttributeLabel(),
             'raterFeedback' => $service->raterFeedbackByStandard(),
+            'raterComments' => $service->raterCommentsByNode(),
             'reportService' => $service,
             'totalRaters' => $service->assessment()->raters()->count(),
 

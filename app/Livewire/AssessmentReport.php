@@ -47,6 +47,8 @@ class AssessmentReport extends Component
 
     public Collection $raterFeedback;
 
+    public Collection $raterComments;
+
     public bool $reportAvailable = true;
 
     public int $totalRaters = 0;
@@ -73,6 +75,7 @@ class AssessmentReport extends Component
         $this->raterId = $raterId;
 
         $this->raterFeedback = collect();
+        $this->raterComments = collect();
 
         // Validate framework
         if (!$this->framework() instanceof \App\Models\Framework) {
@@ -127,11 +130,11 @@ class AssessmentReport extends Component
         $this->reportAvailable =
             $this->totalRaters === 0 || $this->completedRaters === $this->totalRaters;
 
-        $service = new AssessmentReportService(
-            $frameworkId,
-            $assessmentId,
-            $this->raterId
-        );
+        $service = app(AssessmentReportService::class, [
+            'frameworkId' => $frameworkId,
+            'assessmentId' => $assessmentId,
+            'raterId' => $this->raterId,
+        ]);
 
         $this->variantAttributeLabel = $service->variantAttributeLabel();
 
@@ -140,6 +143,7 @@ class AssessmentReport extends Component
         }
 
         $this->raterFeedback = $service->raterFeedbackByStandard();
+        $this->raterComments = $service->raterCommentsByNode();
 
         $radar = $service->radarChart(
             hasRaters: $this->totalRaters > 0
@@ -206,11 +210,18 @@ class AssessmentReport extends Component
     #[Computed]
     public function responses(): ?Collection
     {
-        //return $this->assessment()?->responses()->get();
         $query = $this->assessment()?->responses();
 
         if ($this->raterId) {
-            $query->where('rater_id', $this->raterId);
+            $query?->where('rater_id', $this->raterId);
+        } else {
+            // Self report: exclude answers from external assessors on this assessment
+            $query?->whereNotIn(
+                'rater_id',
+                AssessmentRater::query()
+                    ->where('assessment_id', $this->assessmentId)
+                    ->select('rater_id')
+            );
         }
 
         return $query?->get();
