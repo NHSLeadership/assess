@@ -110,7 +110,8 @@ class Questions extends Component
 
     public function nodeQuestions(): Collection
     {
-        $questions = $this->node()?->questions ?? collect();
+        $node = $this->node();
+        $questions = $node ? $this->pageQuestions($node) : collect();
 
         $resolvedTexts = $this->resolvedQuestionTextMap();
 
@@ -161,6 +162,10 @@ class Questions extends Component
             ->orderedQuestionNodes($this->assessment()->framework->id)
             ->filter(fn (Node $node) => $this->nodeHasVisibleQuestions($node))
             ->values();
+
+        if ($this->groupsByStandard()) {
+            $nodes = $this->groupNodesByStandard($nodes);
+        }
 
         $nodesIterator = $nodes->getIterator();
 
@@ -357,7 +362,7 @@ class Questions extends Component
             $hasSavedResponse = true;
 
             // Save optional reflection for scale questions
-            if ($question['response_type'] === ResponseType::TYPE_SCALE->value) {
+            if ($question['response_type'] === ResponseType::TYPE_SCALE->value && ! $this->groupsByStandard()) {
 
                 $reflectionKey = $name.'_reflection';
                 $reflection = trim($this->data[$reflectionKey] ?? '');
@@ -430,21 +435,21 @@ class Questions extends Component
         $questionCounter = 0;
 
         foreach ($nodes as $node) {
-            $visibleQuestions = $node->questions
-                ->filter(fn ($q) => array_key_exists($q->id, $resolvedTexts));
+            $questionIds = $this->pageQuestions($node)
+                ->filter(fn ($q) => array_key_exists($q->id, $resolvedTexts))
+                ->pluck('id')
+                ->values();
 
-            if ($node->id === $currentQuestion->node_id) {
-                $questionIds = $visibleQuestions->pluck('id');
+            $offset = $questionIds->search(
+                fn ($id) => (int) $id === (int) $currentQuestion->id
+            );
 
-                $offset = $questionIds->search(
-                    fn ($id) => (int) $id === (int) $questionId
-                );
-
-                $questionCounter += ($offset !== false ? $offset : 0);
+            if ($offset !== false) {
+                $questionCounter += $offset;
                 break;
             }
 
-            $questionCounter += $visibleQuestions->count();
+            $questionCounter += $questionIds->count();
         }
 
         $currentNumber = $questionCounter + 1;
@@ -552,7 +557,7 @@ class Questions extends Component
             ->all();
 
         foreach ($nodesIterator->getArrayCopy() as $node) {
-            $questionIds = $node->questions
+            $questionIds = $this->pageQuestions($node)
                 ->pluck('id')
                 ->filter(fn ($id) => isset($visibleQuestionIdLookup[$id]))
                 ->values()
@@ -588,14 +593,20 @@ class Questions extends Component
             return;
         }
 
-        $nodes->rewind();
+        $pages = $nodes->getArrayCopy();
 
-        foreach ($nodes as $index => $node) {
-            if ($node->id === $nodeId) {
-                $nodes->seek($index);
-                $this->nodeKeyId = $index;
-                break;
-            }
+        // A node may not be its own page (e.g. a competency grouped under its standard)
+        $index = collect($pages)->search(fn (Node $node) => $node->id === $nodeId);
+
+        if ($index === false) {
+            $index = collect($pages)->search(
+                fn (Node $node) => $this->pageQuestions($node)->contains('node_id', $nodeId)
+            );
+        }
+
+        if ($index !== false) {
+            $nodes->seek($index);
+            $this->nodeKeyId = $index;
         }
 
         $this->dispatch('questions-next-node', $this->node()?->id);
@@ -606,16 +617,21 @@ class Questions extends Component
     {
         $questions = $this->nodeQuestions()->values();
 
+        // Grouped standard pages show all of their questions at once
+        $perPage = $this->groupsByStandard()
+            ? max(1, $questions->count())
+            : $this->perPage;
+
         $currentPage = $this->getPage($this->pageName);
 
         $items = $questions
-            ->forPage($currentPage, $this->perPage)
+            ->forPage($currentPage, $perPage)
             ->values();
 
         return new LengthAwarePaginator(
             $items,
             $questions->count(),
-            $this->perPage,
+            $perPage,
             $currentPage,
             [
                 'path' => request()->url(),
@@ -679,6 +695,56 @@ class Questions extends Component
 
         return $questionIds->contains(fn ($id) => array_key_exists($id, $resolvedTexts));
     }
+    /**
+     * External assessors answer one page per standard: the questions of its
+     * competencies followed by the standard's own questions (e.g. a comment box).
+     */
+    public function groupsByStandard(): bool
+    {
+        return ! empty($this->raterId);
+    }
+
+    /**
+     * Questions shown on a page, in display order (not filtered by visibility).
+     */
+    public function pageQuestions(Node $node): Collection
+    {
+        if (! $this->groupsByStandard() || $node->children->isEmpty()) {
+            return $node->questions;
+        }
+
+        return $node->children
+            ->filter(fn (Node $child) => $child->children->isEmpty())
+            ->flatMap(fn (Node $child) => $child->questions)
+            ->concat($node->questions)
+            ->values();
+    }
+
+    /**
+     * Replace leaf question nodes with their parent standard, keeping traversal order.
+     */
+    protected function groupNodesByStandard(Collection $nodes): Collection
+    {
+        $activeQuestions = fn ($q) => $q->where('active', true)->orderBy('order')->orderBy('id');
+
+        $parents = Node::with([
+            'children' => fn ($q) => $q->orderBy('order')->orderBy('id'),
+            'children.children',
+            'children.questions' => $activeQuestions,
+            'questions' => $activeQuestions,
+        ])
+            ->whereIn('id', $nodes->filter(fn (Node $node) => $node->children->isEmpty())->pluck('parent_id')->filter()->unique())
+            ->get()
+            ->keyBy('id');
+
+        return $nodes
+            ->map(fn (Node $node) => $node->children->isEmpty() && $node->parent_id && $parents->has($node->parent_id)
+                ? $parents->get($node->parent_id)
+                : $node)
+            ->unique('id')
+            ->values();
+    }
+
     protected function resolvedQuestionTextMap(): array
     {
         if ($this->resolvedQuestionTexts !== []) {

@@ -95,8 +95,30 @@ class Summary extends Component
         $nodes = app(FrameworkTraversalService::class)
             ->orderedHierarchyNodes((int) $this->frameworkId);
 
-        return $nodes
+        $nodes = $nodes
             ->filter(fn (Node $node) => $this->nodeHasVisibleQuestions($node))
+            ->values();
+
+        return empty($this->raterId) ? $nodes : $this->placeParentsAfterChildren($nodes);
+    }
+
+    /**
+     * External assessors answer a standard's own questions (e.g. comments) after its
+     * competencies, so list them in the same order.
+     */
+    protected function placeParentsAfterChildren(Collection $nodes): Collection
+    {
+        $positions = $nodes->mapWithKeys(fn (Node $node, int $index) => [$node->id => $index]);
+
+        return $nodes
+            ->sortBy(function (Node $node, int $index) use ($positions): float {
+                $lastChild = $node->children
+                    ->map(fn (Node $child) => $positions->get($child->id))
+                    ->filter(fn ($position) => $position !== null)
+                    ->max();
+
+                return $lastChild !== null ? $lastChild + 0.5 : $index;
+            })
             ->values();
     }
 

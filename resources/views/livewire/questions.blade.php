@@ -25,7 +25,7 @@
                                 @php
                                     $title = trim($question['title'] ?? '');
                                     $nodeTitle = trim($question->node->name ?? '');
-                                    $showTitle = strcasecmp($title, $nodeTitle) !== 0 && $title !== '';
+                                    $showTitle = $title !== '' && ($this->groupsByStandard() || strcasecmp($title, $nodeTitle) !== 0);
                                 @endphp
                                 {!!
                                     $this->getQuestionProgressLabel($question['id'] ?? null)
@@ -37,7 +37,7 @@
                             @endslot
                         @endcomponent
                         <hr class="nhsuk-u-margin-top-0">
-                        @if($question['component'] === \App\Enums\ResponseType::TYPE_SCALE->component())
+                        @if($question['component'] === \App\Enums\ResponseType::TYPE_SCALE->component() && ! $this->groupsByStandard())
                             @component('components.form.textarea', [
                                 'name' => $question['reflection'] ? 'data.' . $question['reflection'] : null,
                                 'class' => 'nhsuk-u-margin-bottom-0',

@@ -389,6 +389,21 @@
                     />
                 @endif
 
+                @php
+                    // External assessors' comments on the whole standard, shown after its last competency
+                    $standardRaterComments = $node->children->isEmpty() && $node->parent_id
+                        && $node->parent?->children->last()?->id === $node->id
+                            ? $raterComments->get($node->parent_id)
+                            : null;
+                @endphp
+                @if ($standardRaterComments && $standardRaterComments->isNotEmpty())
+                    <div class="nhsuk-inset-text nhsuk-u-margin-top-3">
+                        <strong>360 feedback on {{ $node->parent->name }}:</strong>
+                        @foreach ($standardRaterComments as $comment)
+                            <div class="nhsuk-u-margin-top-2">{{ $comment }}</div>
+                        @endforeach
+                    </div>
+                @endif
             @endforeach
 
             <div class="nhsuk-grid-row nhsuk-u-margin-bottom-5">

@@ -345,6 +345,21 @@ if (!empty(Auth()?->user()?->user_id)) {
                 :pdf="true"
         />
     @endif
+    @php
+        // External assessors' comments on the whole standard, shown after its last competency
+        $standardRaterComments = $node->children->isEmpty() && $node->parent_id
+            && $node->parent?->children->last()?->id === $node->id
+                ? $raterComments->get($node->parent_id)
+                : null;
+    @endphp
+    @if ($standardRaterComments && $standardRaterComments->isNotEmpty())
+        <div style="margin: 10px 0; padding-left: 10px; border-left: 4px solid #005eb8;">
+            <strong>360 feedback on {{ $node->parent->name }}:</strong>
+            @foreach ($standardRaterComments as $comment)
+                <div style="margin-top: 5px;">{{ $comment }}</div>
+            @endforeach
+        </div>
+    @endif
 @endforeach
 
 <section id="report-end-text">

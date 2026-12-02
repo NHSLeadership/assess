@@ -733,3 +733,96 @@ it('returns 404 when rater assessment does not exist', function () {
     $this->get($url)
         ->assertNotFound();
 });
+
+function makeStandardsFramework(): array
+{
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $scale = Scale::factory()->create();
+    $scaleOption = ScaleOption::factory()->create(['scale_id' => $scale->id]);
+
+    $standards = collect([1, 2])->map(fn ($order) => Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'order' => $order,
+    ]));
+
+    $scaleQuestions = $standards->flatMap(fn (Node $standard) => collect([1, 2, 3])->map(function ($order) use ($framework, $nodeType, $standard, $scale) {
+        $competency = Node::factory()->create([
+            'framework_id' => $framework->id,
+            'node_type_id' => $nodeType->id,
+            'parent_id' => $standard->id,
+            'order' => $order,
+        ]);
+
+        return Question::factory()->create([
+            'node_id' => $competency->id,
+            'response_type' => ResponseType::TYPE_SCALE->value,
+            'scale_id' => $scale->id,
+            'required' => true,
+            'active' => true,
+        ]);
+    }));
+
+    // Optional, external-assessor-only comment box on the first standard
+    $comment = Question::factory()->create([
+        'node_id' => $standards[0]->id,
+        'response_type' => ResponseType::TYPE_TEXTAREA->value,
+        'scale_id' => null,
+        'required' => false,
+        'active' => true,
+    ]);
+    $comment->variants()->create(['text' => 'Comments on this standard', 'audience' => 'rater']);
+
+    return compact('framework', 'standards', 'scaleQuestions', 'scaleOption', 'comment');
+}
+
+it('groups an external assessor\'s questions into one page per standard', function () {
+    $user = makeAuthUser();
+    Livewire::actingAs($user);
+
+    $setup = makeStandardsFramework();
+    $rater = Rater::factory()->create(['subject_id' => $user->user_id]);
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $setup['framework']->id,
+        'user_id' => $user->user_id,
+    ]);
+    AssessmentRater::factory()->create(['assessment_id' => $assessment->id, 'rater_id' => $rater->id]);
+
+    $firstPage = $setup['scaleQuestions']->take(3)->push($setup['comment']);
+
+    $component = Livewire::test(Questions::class, [
+        'assessmentId' => $assessment->id,
+        'raterId' => $rater->id,
+    ])->assertSet('nodeKeyId', 0);
+
+    expect($component->instance()->nodes->count())->toBe(2)
+        ->and($component->viewData('questions')->pluck('id')->all())->toBe($firstPage->pluck('id')->all());
+
+    // The comment box is optional and there is no per-question reflection box
+    $component
+        ->assertDontSee(__('pages.questions.reflection-label'), false)
+        ->set('data', $setup['scaleQuestions']->take(3)->mapWithKeys(fn ($q) => [$q->name => $setup['scaleOption']->id])->all())
+        ->call('storeNext')
+        ->assertHasNoErrors()
+        ->assertSet('nodeKeyId', 1);
+
+    expect(Response::where('rater_id', $rater->id)->count())->toBe(3);
+});
+
+it('keeps one page per competency for the self assessor and hides rater comment boxes', function () {
+    $user = makeAuthUser();
+    Livewire::actingAs($user);
+
+    $setup = makeStandardsFramework();
+    Rater::factory()->create(['subject_id' => $user->user_id]);
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $setup['framework']->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $component = Livewire::test(Questions::class, ['assessmentId' => $assessment->id]);
+
+    expect($component->instance()->nodes->count())->toBe(6)
+        ->and($component->viewData('questions')->pluck('id')->all())->toBe([$setup['scaleQuestions'][0]->id]);
+});
