@@ -53,7 +53,7 @@
                 @endif
 
                 @isset($currentNode->description)
-                    <p>{!! $currentNode->description !!}</p>
+                    <p>{!! \App\Support\SafeHtml::clean($currentNode->description) !!}</p>
                 @endisset
 
                 <livewire:questions

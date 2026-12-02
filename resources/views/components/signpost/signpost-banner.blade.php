@@ -9,7 +9,7 @@
 
         @foreach ($signposts as $sp)
             <div class="signpost-content">
-                {!! $sp->guidance !!}
+                {!! \App\Support\SafeHtml::clean($sp->guidance) !!}
             </div>
         @endforeach
     </div>

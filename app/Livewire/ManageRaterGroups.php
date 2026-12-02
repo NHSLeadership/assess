@@ -7,12 +7,14 @@ use App\Models\AssessmentRater;
 use App\Models\RaterGroup;
 use App\Traits\UserTrait;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class ManageRaterGroups extends Component
 {
     use UserTrait;
 
+    #[Locked]
     public int $assessmentId;
 
     public string $name = '';

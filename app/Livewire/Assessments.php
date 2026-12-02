@@ -13,6 +13,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -24,6 +25,7 @@ class Assessments extends Component
     use WithPagination;
     use HasPageTitle;
 
+    #[Locked]
     public ?int $assessmentId = null;
 
     protected int $perPage = 1;
@@ -34,6 +36,7 @@ class Assessments extends Component
     public ?int $nodeId = null;
 
     public ?string $action = null;
+    #[Locked]
     public ?int $raterId = null;
     protected ?AssessmentRater $cachedAssessmentRater = null;
 

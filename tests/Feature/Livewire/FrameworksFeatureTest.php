@@ -599,10 +599,15 @@ it('clears pendingDeleteId when cancelDelete is called', function () {
     $user = makeAuthUser();
     actingAs($user);
     $framework = Framework::factory()->create();
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+    ]);
     $component = Livewire::test(Frameworks::class, [
         'frameworkId' => $framework->id,
     ])
-        ->set('pendingDeleteId', 456);
+        ->call('askDelete', $assessment->id)
+        ->assertSet('pendingDeleteId', $assessment->id);
 
     $component->call('cancelDelete');
 
@@ -637,14 +642,14 @@ it('deletes the assessment, flashes success, and clears state on confirmDelete',
     $framework = Framework::factory()->create();
     $assessment = Assessment::factory()->create([
         'framework_id' => $framework->id,
-        'user_id' => $user->id,
+        'user_id' => $user->user_id,
     ]);
     $this->assertDatabaseHas('assessments', ['id' => $assessment->id]);
 
     $component = Livewire::test(Frameworks::class, [
         'frameworkId' => $framework->id,
     ])
-        ->set('pendingDeleteId', $assessment->id);
+        ->call('askDelete', $assessment->id);
 
     $component->call('confirmDelete');
 
@@ -659,13 +664,17 @@ it('logs and flashes error, and clears state when delete throws an exception', f
     $user = makeAuthUser();
     actingAs($user);
     $framework = Framework::factory()->create();
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+    ]);
     $component = Livewire::test(Frameworks::class, [
         'frameworkId' => $framework->id,
-    ]);
+    ])->call('askDelete', $assessment->id);
 
-    // Invalid ID to trigger exception
-    $missingId = 999999;
-    $component->set('pendingDeleteId', $missingId);
+    // Remove the record after it was selected to trigger an exception
+    $missingId = $assessment->id;
+    $assessment->delete();
 
     Log::spy();
 
@@ -685,6 +694,25 @@ it('logs and flashes error, and clears state when delete throws an exception', f
 
     // State reset in finally{}
     expect($component->get('pendingDeleteId'))->toBeNull();
+});
+
+it('does not delete an assessment belonging to another user', function () {
+    $user = makeAuthUser();
+    actingAs($user);
+    $framework = Framework::factory()->create();
+    $otherAssessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => '2000000000',
+    ]);
+
+    Livewire::test(Frameworks::class, [
+        'frameworkId' => $framework->id,
+    ])
+        ->call('askDelete', $otherAssessment->id)
+        ->assertSet('pendingDeleteId', null)
+        ->call('confirmDelete');
+
+    $this->assertDatabaseHas('assessments', ['id' => $otherAssessment->id]);
 });
 
 it('redirects to instructions when no previous assessment exists', function () {

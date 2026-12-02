@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+        // Trusted proxies are configured in config/trustedproxy.php.
     })
     ->withExceptions(function (Exceptions $exceptions) {
 

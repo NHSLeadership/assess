@@ -18,6 +18,7 @@ use App\Traits\UserTrait;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class AssessmentReport extends Component
@@ -25,9 +26,12 @@ class AssessmentReport extends Component
     use AssessmentHelperTrait;
     use UserTrait;
 
+    #[Locked]
     public ?int $frameworkId = null;
 
+    #[Locked]
     public ?int $assessmentId = null;
+    #[Locked]
     public ?int $raterId = null;
 
     public array $barCharts = [];
@@ -64,13 +68,13 @@ class AssessmentReport extends Component
         if (request()->route()?->getName() === 'assessment-rater-report' && ! request()->hasValidSignature()) {
             abort(403);
         }
-        if (! empty($this->raterId) && ! $this->assessmentRater()) {
-            abort(404);
-        }
-
         $this->frameworkId = $frameworkId;
         $this->assessmentId = $assessmentId;
         $this->raterId = $raterId;
+
+        if (! empty($this->raterId) && ! $this->assessmentRater()) {
+            abort(404);
+        }
 
         $this->raterFeedback = collect();
 
@@ -200,7 +204,15 @@ class AssessmentReport extends Component
             return null;
         }
 
-        return Assessment::find($this->assessmentId);
+        $query = Assessment::query()->whereKey($this->assessmentId);
+
+        if (! empty($this->raterId)) {
+            $query->whereHas('raters', fn ($q) => $q->where('raters.id', $this->raterId));
+        } else {
+            $query->where('user_id', $this->user()?->user_id);
+        }
+
+        return $query->first();
     }
 
     #[Computed]

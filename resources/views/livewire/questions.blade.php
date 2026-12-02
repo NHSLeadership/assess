@@ -12,8 +12,8 @@
                             'options_list' => $this->buildScaleOptions($question),
                             'type' => $question['type'] ?? null,
                             'descriptions' => [
-                                '<p class="nhsuk-u-margin-top-4">' . ($question['text'] ?? '') . '</p>',
-                                '<div class="nhsuk-inset-text"><span class="nhsuk-u-visually-hidden">Information: </span><p class="nhsuk-u-font-size-26">' . (
+                                '<p class="nhsuk-u-margin-top-4">' . \App\Support\SafeHtml::clean($question['text'] ?? '') . '</p>',
+                                '<div class="nhsuk-inset-text"><span class="nhsuk-u-visually-hidden">Information: </span><p class="nhsuk-u-font-size-26">' . \App\Support\SafeHtml::clean(
                                     isset($question->resolved_text) && trim((string) $question->resolved_text) !== ''
                                         ? $question->resolved_text
                                         : $question['hint']
@@ -29,7 +29,7 @@
                                 @endphp
                                 {!!
                                     $this->getQuestionProgressLabel($question['id'] ?? null)
-                                    . ($showTitle ? ': ' . $title : '')
+                                    . ($showTitle ? ': ' . \App\Support\SafeHtml::clean($title) : '')
                                 !!}
                                 @if(! $question['required'] )
                                     <span class="nhsuk-tag">Optional</span>

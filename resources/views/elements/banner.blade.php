@@ -10,7 +10,7 @@
             </h2>
         </div>
         <div class="nhsuk-notification-banner__content banner-content-full-width">
-            {!! $banner->body !!}
+            {!! \App\Support\SafeHtml::clean($banner->body) !!}
         </div>
     </div>
 @endif

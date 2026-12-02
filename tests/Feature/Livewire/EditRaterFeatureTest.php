@@ -114,6 +114,44 @@ test('useSelectedRater loads selected rater details', function () {
         ->assertSet('showNewRater', false);
 });
 
+test('useSelectedRater does not load another subject\'s rater', function () {
+    $user = makeAuthUser(['user_id' => '1000000000']);
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => Framework::factory()->create()->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $otherRater = Rater::factory()->create([
+        'subject_id' => '2000000000',
+        'email' => 'victim@example.com',
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(EditRater::class, [
+            'assessmentId' => $assessment->id,
+        ])
+        ->set('selectedRaterId', $otherRater->id)
+        ->call('useSelectedRater')
+        ->assertNotFound()
+        ->assertSet('email', null);
+});
+
+test('assessmentId cannot be tampered with after mount', function () {
+    $user = makeAuthUser(['user_id' => '1000000000']);
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => Framework::factory()->create()->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(EditRater::class, [
+            'assessmentId' => $assessment->id,
+        ])
+        ->set('assessmentId', $assessment->id + 1);
+})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
 test('store allows other rater without group', function () {
     $user = makeAuthUser(['user_id' => '1000000000']);
 

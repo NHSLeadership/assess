@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use App\Traits\HasPageTitle;
 
@@ -22,8 +23,10 @@ class Variants extends Component
     use UserTrait;
     use HasPageTitle;
 
+    #[Locked]
     public ?string $frameworkId = null;
 
+    #[Locked]
     public ?string $assessmentId = null;
 
     public ?array $data = null;
@@ -131,6 +134,14 @@ class Variants extends Component
 
         if (in_array($this->assessmentId, [null, '', '0'], true)) {
             $this->assessmentId = $this->initialiseAssessment();
+        } else {
+            abort_unless(
+                $this->user()?->assessments()
+                    ->whereKey($this->assessmentId)
+                    ->whereNull('submitted_at')
+                    ->exists(),
+                404
+            );
         }
         if ($this->assessmentId) {
             $attributes = $this->attributes()?->keyBy('key');

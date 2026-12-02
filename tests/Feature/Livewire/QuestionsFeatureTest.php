@@ -733,3 +733,26 @@ it('returns 404 when rater assessment does not exist', function () {
     $this->get($url)
         ->assertNotFound();
 });
+
+it('rejects saving responses once the assessment has been submitted', function () {
+    $user = makeAuthUser();
+    Livewire::actingAs($user);
+    raterForUser($user);
+
+    $setup = createFrameworkWithNodeAndQuestions();
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $setup['framework']->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $component = Livewire::test(Questions::class, [
+        'assessmentId' => $assessment->id,
+    ]);
+
+    $assessment->update(['submitted_at' => now()]);
+
+    $component->call('storeNext')->assertForbidden();
+
+    expect(Response::where('assessment_id', $assessment->id)->count())->toBe(0);
+});
