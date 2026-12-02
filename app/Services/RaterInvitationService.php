@@ -36,8 +36,9 @@ class RaterInvitationService
         }
 
         // Generate signed URL
-        $url = URL::signedRoute(
+        $url = URL::temporarySignedRoute(
             'assessment-rater',
+            now()->addDays((int) config('app.rater_invitation_expiry_days')),
             [
                 'assessmentId' => $assessment->id,
                 'raterId' => $rater->id,

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', Home::class)->name('home');
 
-Route::any('/admin/logout', fn(): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse => redirect('/logout'))->name('filament.admin.logout');
+Route::post('/admin/logout', fn(): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse => redirect('/logout'))->name('filament.admin.logout');
 Route::any('/admin/login', fn(): \Illuminate\Routing\Redirector|\Illuminate\Http\RedirectResponse => redirect('/login'))->name('filament.admin.login');
 
 Route::group([

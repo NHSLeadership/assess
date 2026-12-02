@@ -427,3 +427,35 @@ test('redirectIfSubmittedOrFinished does not treat rater as submitted when only 
 
     expect($response)->toBeNull();
 });
+
+test('assessment() rejects a rater that is not attached to the assessment', function () {
+    $framework = Framework::factory()->create();
+
+    $victimAssessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => '2000000000',
+    ]);
+
+    $otherAssessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => '1000000000',
+    ]);
+
+    $rater = Rater::factory()->create(['subject_id' => '1000000000']);
+
+    AssessmentRater::factory()->create([
+        'assessment_id' => $otherAssessment->id,
+        'rater_id' => $rater->id,
+    ]);
+
+    $helper = new AssessmentHelperFake;
+    $helper->assessmentId = $victimAssessment->id;
+    $helper->raterId = $rater->id;
+
+    expect(fn () => $helper->assessment())
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+    $helper->assessmentId = $otherAssessment->id;
+
+    expect($helper->assessment()->id)->toBe($otherAssessment->id);
+});

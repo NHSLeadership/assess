@@ -7,6 +7,7 @@ use App\Models\Rater;
 use App\Services\RaterInvitationService;
 use App\Traits\AssessmentHelperTrait;
 use App\Traits\UserTrait;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -16,6 +17,7 @@ class AssessmentRaters extends Component
     use AssessmentHelperTrait;
     use UserTrait;
 
+    #[Locked]
     public ?int $assessmentId = null;
     public ?int $pendingDetachId = null;
     public ?string $source = null;
@@ -156,7 +158,10 @@ class AssessmentRaters extends Component
     public function inviteRater(int $raterId): void
     {
         try {
-            $rater = Rater::findOrFail($raterId);
+            $rater = Rater::query()
+                ->whereKey($raterId)
+                ->whereHas('assessments', fn ($q) => $q->where('assessments.id', $this->assessmentId))
+                ->firstOrFail();
 
             app(RaterInvitationService::class)
                 ->send($this->assessment, $rater);

@@ -149,6 +149,11 @@ test('inviteRater sends invitation for selected rater', function () {
         'subject_id' => $user->user_id,
     ]);
 
+    AssessmentRater::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $rater->id,
+    ]);
+
     $service = Mockery::mock(RaterInvitationService::class);
 
     $service
@@ -604,4 +609,25 @@ test('inviteRater does not send an invitation to a completed rater', function ()
         ->call('inviteRater', $rater->id);
 
     Mail::assertNotSent(RaterInvitationMail::class);
+});
+
+test('inviteRater does not send invitations to raters outside the assessment', function () {
+    $user = makeAuthUser(['user_id' => '1000000000']);
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => Framework::factory()->create()->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $otherRater = Rater::factory()->create(['subject_id' => '2000000000']);
+
+    $service = Mockery::mock(RaterInvitationService::class);
+    $service->shouldNotReceive('send');
+    app()->instance(RaterInvitationService::class, $service);
+
+    Livewire::actingAs($user)
+        ->test(AssessmentRaters::class, [
+            'assessmentId' => $assessment->id,
+        ])
+        ->call('inviteRater', $otherRater->id);
 });

@@ -271,6 +271,8 @@ it('returns responses for the assessment', function () {
         'scale_option_id' => $scaleOption->id,
     ]);
 
+    $this->actingAs(makeAuthUser(['user_id' => 1]));
+
     $component = new AssessmentReport;
     $component->assessmentId = $assessment->id;
 

@@ -46,7 +46,7 @@
                 @endif
 
                 @if(!empty(data_get($this->framework, 'report_html')))
-                    <p>{!! data_get($this->framework, 'report_html') !!}</p>
+                    <p>{!! \App\Support\SafeHtml::clean(data_get($this->framework, 'report_html')) !!}</p>
                 @endif
 
             @endif
@@ -345,11 +345,11 @@
                                     <strong>{{ $response->question?->node?->name }}</strong>
                                     <br>
 
-                                    {!! \App\Services\QuestionTextResolver::textFor(
+                                    {!! \App\Support\SafeHtml::clean(\App\Services\QuestionTextResolver::textFor(
                                             $this->assessment(),
                                             $this->rater()?->pivot,
                                             $response->question->id
-                                        ) ?? $response->question?->hint !!}
+                                        ) ?? $response->question?->hint) !!}
 
                                     @php
                                         $type = $response->question?->response_type;
@@ -404,7 +404,7 @@
             <div class="nhsuk-grid-row nhsuk-u-margin-bottom-5">
                 <div class="nhsuk-grid-column-full nhsuk-u-margin-bottom-5">
                     @if (!empty(data_get($this->framework, 'report_ending')))
-                        {!! data_get($this->framework, 'report_ending') !!}
+                        {!! \App\Support\SafeHtml::clean(data_get($this->framework, 'report_ending')) !!}
                     @endif
                 </div>
             </div>

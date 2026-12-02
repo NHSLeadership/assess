@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
 
@@ -26,9 +27,12 @@ class Summary extends Component
     use AssessmentHelperTrait;
     use UserTrait;
 
+    #[Locked]
     public ?int $frameworkId = null;
 
+    #[Locked]
     public ?int $assessmentId = null;
+    #[Locked]
     public ?int $raterId = null;
 
     public ?int $requiredCount = null;

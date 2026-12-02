@@ -61,11 +61,11 @@
 
                                 {{-- Title --}}
                                 @if($isSubmitted)
-                                    <strong>{!! $question->title !!}</strong>
+                                    <strong>{!! \App\Support\SafeHtml::clean($question->title) !!}</strong>
                                 @else
                                     <a href="#" wire:click.prevent="editAnswer({{ $question->node_id }})"
                                        class="nhsuk-link nhsuk-task-list__link">
-                                        <strong>{!! $question->title !!}</strong>
+                                        <strong>{!! \App\Support\SafeHtml::clean($question->title) !!}</strong>
                                         <span class="nhsuk-u-visually-hidden">Edit this answer</span>
                                     </a>
                                 @endif
@@ -73,7 +73,7 @@
                                 <br>
 
                                 {{-- Question text --}}
-                                {!! $resolvedTexts[$question->id] ?? $question->text !!}
+                                {!! \App\Support\SafeHtml::clean($resolvedTexts[$question->id] ?? $question->text) !!}
 
                                 {{-- Response (if exists) --}}
                                 @if ($response)

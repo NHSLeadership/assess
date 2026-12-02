@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithoutUrlPagination;
 use Livewire\WithPagination;
@@ -34,6 +35,7 @@ class Questions extends Component
     use WithoutUrlPagination;
     use WithPagination;
 
+    #[Locked]
     public $assessmentId;
 
     protected $perPage = 3;
@@ -45,9 +47,11 @@ class Questions extends Component
     public ?int $nodeKeyId = null;
 
     public ?int $nodeId = null;
+    #[Locked]
     public ?int $raterId = null;
 
     public ?string $action = null;
+    #[Locked]
     public array $resolvedQuestionTexts = [];
     public array $resolvedScaleOptionTexts = [];
     protected ?Assessment $cachedAssessment = null;
@@ -88,7 +92,7 @@ class Questions extends Component
                 $defaults = null;
                 // This may be a match/switch expression in future based on multiple response_types
                 if ($question->response_type !== ResponseType::TYPE_TEXTAREA->value) {
-                    $defaults = unserialize($question['defaults']) ?? null;
+                    $defaults = unserialize((string) $question['defaults'], ['allowed_classes' => false]) ?? null;
                 }
                 $this->data["question_{$question->id}"] = $defaults;
             }
@@ -303,6 +307,8 @@ class Questions extends Component
      */
     private function validateAndSaveResponses(): void
     {
+        $this->ensureResponsesEditable();
+
         $rules = $this->getRules();
 
         if ($rules !== []) {
@@ -383,6 +389,24 @@ class Questions extends Component
     private function isRaterAssessment(): bool
     {
         return ! empty($this->raterId);
+    }
+
+    /**
+     * Mount-time checks are not repeated on later Livewire requests,
+     * so re-verify access and submission state before writing.
+     */
+    private function ensureResponsesEditable(): void
+    {
+        $assessment = $this->assessment();
+
+        if ($this->isRaterAssessment()) {
+            $assessmentRater = $this->assessmentRater();
+            abort_if(! $assessmentRater || $assessmentRater->submitted_at !== null, 403);
+
+            return;
+        }
+
+        abort_if(! $assessment instanceof Assessment || $assessment->submitted_at !== null, 403);
     }
 
     private function markRaterAssessmentStarted(): void
