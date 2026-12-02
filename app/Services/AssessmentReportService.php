@@ -31,6 +31,8 @@ class AssessmentReportService
 
     private ?array $externalRaterIds = null;
 
+    private ?int $selfRaterId = null;
+
     private const MIN_GROUP_SIZE = 3;
 
     public function __construct(
@@ -76,9 +78,21 @@ class AssessmentReportService
             return $this->assessment->responses->where('rater_id', $this->raterId);
         }
 
-        // Self report: exclude answers from external assessors on this assessment
+        // Self report: only the self assessor's answers. Excluding current external raters isn't
+        // enough, as removed raters' draft answers can remain on the assessment.
         return $this->assessment->responses
-            ->whereNotIn('rater_id', $this->externalRaterIds());
+            ->where('rater_id', $this->selfRaterId());
+    }
+
+    /**
+     * The self assessor's rater record: the oldest rater for the assessment owner (as used by Questions::selfRater()).
+     */
+    private function selfRaterId(): ?int
+    {
+        return $this->selfRaterId ??= Rater::query()
+            ->where('subject_id', $this->assessment->user_id)
+            ->orderBy('id')
+            ->value('id');
     }
 
     private function externalRaterIds(): array
@@ -132,10 +146,7 @@ class AssessmentReportService
         $labels = [];
         $selfValues = [];
 
-        $raterTypes = AssessmentRater::query()
-            ->where('assessment_id', $this->assessmentId)
-            ->pluck('type')
-            ->unique();
+        $raterTypes = $this->raterTypes();
 
         $raterTypeValues = [];
 
@@ -165,30 +176,9 @@ class AssessmentReportService
             'borderWidth' => 1,
         ]];
 
-        $colours = [
-            RaterType::Manager->value => [
-                'background' => '#dbeafe',
-                'border' => '#2563eb',
-            ],
-            RaterType::Peer->value => [
-                'background' => '#dcfce7',
-                'border' => '#16a34a',
-            ],
-            RaterType::Report->value => [
-                'background' => '#fef3c7',
-                'border' => '#d97706',
-            ],
-            RaterType::Other->value => [
-                'background' => '#e5e7eb',
-                'border' => '#6b7280',
-            ],
-        ];
         foreach ($raterTypes as $type) {
 
-            $colour = $colours[$type->value] ?? [
-                'background' => '#e5e7eb',
-                'border' => '#6b7280',
-            ];
+            $colour = $this->raterTypeColour($type);
 
             $data = $raterTypeValues[$type->value] ?? [];
 
@@ -244,7 +234,8 @@ class AssessmentReportService
         $labels = [];
 
         $selfValues = [];
-        $raterValues = [];
+        $raterTypes = $hasRaters ? $this->raterTypes() : collect();
+        $raterTypeValues = [];
 
         $scaleOptions = $this->scaleOptions();
         $scaleOptionsModified = array_values($scaleOptions);
@@ -259,8 +250,11 @@ class AssessmentReportService
 
             $selfValues[] = $this->averageForNode($standard);
 
-            if ($hasRaters) {
-                $raterValues[] = $this->averageRaterScoreForStandard($standard);
+            foreach ($raterTypes as $type) {
+                $raterTypeValues[$type->value][] = $this->averageForNode(
+                    $standard,
+                    $this->responsesForRaterType($type)->filter(fn ($response) => $response->scaleOption)
+                );
             }
         }
 
@@ -276,13 +270,22 @@ class AssessmentReportService
             ],
         ];
 
-        if ($hasRaters) {
+        // One line per assessor type, matching the bar charts
+        foreach ($raterTypes as $type) {
+            $data = $raterTypeValues[$type->value] ?? [];
+
+            if (collect($data)->filter(fn ($value) => $value !== null)->isEmpty()) {
+                continue;
+            }
+
+            $colour = $this->raterTypeColour($type)['border'];
+
             $datasets[] = [
-                'label' => '360',
-                'data' => $raterValues,
+                'label' => str_replace('_', ' ', $type->name),
+                'data' => $data,
                 'backgroundColor' => 'transparent',
-                'borderColor' => '#00853F',
-                'pointBackgroundColor' => '#00853F',
+                'borderColor' => $colour,
+                'pointBackgroundColor' => $colour,
                 'borderWidth' => 3,
                 'borderDash' => [8, 4],
                 'fill' => false,
@@ -393,6 +396,32 @@ class AssessmentReportService
             ),
             1
         );
+    }
+
+    /**
+     * @return Collection<int, RaterType>
+     */
+    private function raterTypes(): Collection
+    {
+        return AssessmentRater::query()
+            ->where('assessment_id', $this->assessmentId)
+            ->pluck('type')
+            ->unique(fn (RaterType $type) => $type->value)
+            ->sortBy(fn (RaterType $type) => array_search($type, RaterType::cases(), true))
+            ->values();
+    }
+
+    /**
+     * @return array{background: string, border: string}
+     */
+    private function raterTypeColour(RaterType $type): array
+    {
+        return match ($type) {
+            RaterType::Manager => ['background' => '#dbeafe', 'border' => '#2563eb'],
+            RaterType::Peer => ['background' => '#dcfce7', 'border' => '#16a34a'],
+            RaterType::Report => ['background' => '#fef3c7', 'border' => '#d97706'],
+            default => ['background' => '#e5e7eb', 'border' => '#6b7280'],
+        };
     }
 
     private function responsesForRaterType(

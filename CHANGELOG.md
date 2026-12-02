@@ -7,10 +7,14 @@
 ### v2.2.6
 > Updated: 02.12.2026
 1. Fix self assessment scores and charts including external assessors' answers
-2. Fix missing 360 average line on the radar chart
+2. Radar chart shows a line for each external assessor type (Manager, Peer, Report, Other), matching the bar charts
 3. Fix 360 feedback and group breakdown not showing in the report, and self reflections appearing as 360 feedback
 4. Show external assessors' comments under each competency, after the self assessor's answer
 5. Add `APP_SHOW_RATER_COMMENTS` setting to show or hide external assessors' comments in the report (default: off)
+6. Show external assessors' comments for competencies the self assessor did not answer
+7. Exclude removed external assessors' draft answers from self scores
+8. Only allow the assessment owner to download the PDF report
+9. Start each standard's chart on a new page in the PDF report and improve spacing around 360 feedback and development resources
 
 ---
 ### v2.2.5

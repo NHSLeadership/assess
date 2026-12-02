@@ -359,3 +359,52 @@ it('returns the rater for the assessment', function () {
 
     expect($result?->id)->toBe($rater->id);
 });
+
+it('shows 360 comments for competencies the user did not answer', function () {
+    config(['app.show_rater_comments' => true]);
+    $owner = makeAuthUser(['user_id' => 1]);
+
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $standard = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => null,
+        'order' => 1,
+    ]);
+    $competency = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => $standard->id,
+        'order' => 1,
+    ]);
+    $question = Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => Scale::factory()->create()->id,
+        'response_type' => \App\Enums\ResponseType::TYPE_TEXTAREA->value,
+    ]);
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    Rater::factory()->create(['subject_id' => 1]);
+    $manager = Rater::factory()->create(['subject_id' => 1]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => RaterType::Manager->value,
+        'submitted_at' => now(),
+    ]);
+    Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $question->id,
+        'scale_option_id' => null,
+        'textarea' => 'Manager only comment',
+    ]);
+
+    \Livewire\Livewire::actingAs($owner)
+        ->test(AssessmentReport::class, ['frameworkId' => $framework->id, 'assessmentId' => $assessment->id])
+        ->assertSee('360 feedback:')
+        ->assertSee('Manager only comment');
+});

@@ -16,3 +16,86 @@ it('returns the PDF with a Content-Length matching the byte size so truncated do
         ->and($response->headers->get('Cache-Control'))->toContain('no-store')
         ->and($response->headers->get('Cache-Control'))->toContain('no-transform');
 });
+
+it('only lets the assessment owner download the PDF report', function () {
+    $owner = makeAuthUser();
+    $otherUser = makeAuthUser(['user_id' => '2000000000']);
+    $framework = \App\Models\Framework::factory()->create();
+    $otherFramework = \App\Models\Framework::factory()->create();
+    $assessment = \App\Models\Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $owner->user_id,
+    ]);
+
+    \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView->output')->once()->andReturn('%PDF-1.7');
+    config(['app.pdf_engine' => 'dompdf']);
+
+    $this->actingAs($otherUser)
+        ->post(route('assessment-report-pdf', [$framework->id, $assessment->id]))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->post(route('assessment-report-pdf', [$otherFramework->id, $assessment->id]))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->post(route('assessment-report-pdf', [$framework->id, $assessment->id]))
+        ->assertOk();
+})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+
+it('shows 360 comments in the PDF for competencies the user did not answer', function () {
+    $owner = makeAuthUser(['user_id' => 1000000000]);
+    $this->actingAs($owner);
+    config(['app.show_rater_comments' => true]);
+
+    $framework = \App\Models\Framework::factory()->create();
+    $nodeType = \App\Models\NodeType::factory()->create();
+    $standard = \App\Models\Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => null,
+        'order' => 1,
+    ]);
+    $competency = \App\Models\Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => $standard->id,
+        'order' => 1,
+    ]);
+    $question = \App\Models\Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => \App\Models\Scale::factory()->create()->id,
+        'response_type' => \App\Enums\ResponseType::TYPE_TEXTAREA->value,
+    ]);
+    $assessment = \App\Models\Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $owner->user_id,
+        'submitted_at' => now(),
+    ]);
+
+    \App\Models\Rater::factory()->create(['subject_id' => $owner->user_id]);
+    $manager = \App\Models\Rater::factory()->create(['subject_id' => $owner->user_id]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => \App\Enums\RaterType::Manager->value,
+        'submitted_at' => now(),
+    ]);
+    \App\Models\Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $question->id,
+        'scale_option_id' => null,
+        'textarea' => 'Manager only comment',
+    ]);
+
+    $service = new \App\Services\AssessmentReportService($framework->id, $assessment->id);
+    $buildPdfData = new ReflectionMethod(AssessmentReportPdfController::class, 'buildPdfData');
+    $request = \Illuminate\Http\Request::create('/');
+    $request->setUserResolver(fn () => $owner);
+
+    foreach (['pdf.assessment-report' => false, 'pdf.gotenberg-assessment-report' => true] as $view => $forGotenberg) {
+        $data = $buildPdfData->invoke(new AssessmentReportPdfController(), $service, $request, $forGotenberg);
+
+        expect($data['responses'])->toBeEmpty()
+            ->and(view($view, $data)->render())->toContain('360 feedback:', 'Manager only comment');
+    }
+})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);

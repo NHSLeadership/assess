@@ -32,6 +32,7 @@
         .task-item { padding: 10px 0; border-bottom: 1px solid #ccc; }
         .tag { display: inline-block; padding: 3px 8px; color: white; border-radius: 3px; }
         .page-break { page-break-after: always; }
+        .signpost-title { margin-top: 20px !important; }
 
 
         /* Reserve space for header + footer */
@@ -256,16 +257,17 @@ if (!empty(Auth()?->user()?->user_id)) {
 
         {{-- SUBSECTION (has children) --}}
     @elseif ($node->children && $node->children->count())
-        <div style="margin-top: 12px; display: block">
+        @php
+            $chart = collect($barCharts)
+                ->firstWhere('node_id', $node->id);
+        @endphp
+        {{-- Each chart starts on a new page with its heading --}}
+        <div style="margin-top: 12px; display: block; {{ $chart && !empty(data_get($barImages, $chart['id'])) ? 'page-break-before: always;' : '' }}">
             <h3 style="margin-bottom: 0px; text-align: left;">
                 {{ config('app.show_node_type_prefix') && $node?->type?->name ? $node->type->name . ': ' : '' }}
                 {{ $node->name }}
             </h3>
         </div>
-        @php
-            $chart = collect($barCharts)
-                ->firstWhere('node_id', $node->id);
-        @endphp
         @if ($chart && !empty(data_get($barImages, $chart['id'])))
             <h4>Bar chart of competencies in standard</h4>
             <img src="{{ data_get($barImages, $chart['id']) }}" class="bar-chart-img" alt="Bar chart">
@@ -278,6 +280,7 @@ if (!empty(Auth()?->user()?->user_id)) {
     @php
         $nodeSignposts = data_get($signposts, $node->id, []);
         $nodeResponses = $responses->filter(fn($r) => data_get($r, 'question.node_id') == $node->id);
+        $nodeRaterComments = $raterComments->get($node->id);
     @endphp
 
     {{-- LEAF NODE RESPONSES --}}
@@ -312,12 +315,8 @@ if (!empty(Auth()?->user()?->user_id)) {
                             </div>
                         @endif
                     @endif
-                    <br>
-                    @php
-                        $nodeRaterComments = $raterComments->get($node->id);
-                    @endphp
                     @if ($loop->last && $nodeRaterComments && $nodeRaterComments->isNotEmpty())
-                        <div style="margin-top: 10px;">
+                        <div style="margin-top: 16px;">
                             <strong>360 feedback:</strong>
                             @foreach ($nodeRaterComments as $comment)
                                 <div style="margin-top: 5px;">{{ $comment }}</div>
@@ -335,6 +334,27 @@ if (!empty(Auth()?->user()?->user_id)) {
                     @endif
                 </li>
             @endforeach
+        </ul>
+    @elseif ($node->children->isEmpty() && $nodeRaterComments && $nodeRaterComments->isNotEmpty())
+        {{-- Competency answered only by external assessors --}}
+        <ul class="task-list">
+            <li class="task-item">
+                <strong>{{ $node->name }}</strong>
+                <div style="margin-top: 16px;">
+                    <strong>360 feedback:</strong>
+                    @foreach ($nodeRaterComments as $comment)
+                        <div style="margin-top: 5px;">{{ $comment }}</div>
+                    @endforeach
+                </div>
+                @if (!empty($nodeSignposts))
+                    <x-signpost-banner
+                            :signposts="$nodeSignposts"
+                            title="Development resources"
+                            :banner-id="$node->id"
+                            :pdf="true"
+                    />
+                @endif
+            </li>
         </ul>
     @elseif (!empty($nodeSignposts))
         {{-- Non-leaf node has no question LI, so render outside a UL --}}

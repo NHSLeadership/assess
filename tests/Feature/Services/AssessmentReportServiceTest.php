@@ -56,7 +56,10 @@ it('excludes external assessor answers from self scores', function () {
         'submitted_at' => now(),
     ]);
 
-    foreach ([[$selfRater, $two, 'Self reflection'], [$manager, $four, 'Manager comment']] as [$rater, $option, $comment]) {
+    // Removed from this assessment before submitting; their draft answer is kept
+    $removedRater = Rater::factory()->create(['subject_id' => 1]);
+
+    foreach ([[$selfRater, $two, 'Self reflection'], [$manager, $four, 'Manager comment'], [$removedRater, $four, 'Removed draft']] as [$rater, $option, $comment]) {
         Response::factory()->create([
             'assessment_id' => $assessment->id,
             'rater_id' => $rater->id,
@@ -90,4 +93,57 @@ it('excludes external assessor answers from self scores', function () {
 
     expect($service->raterCommentsByNode()->map->all()->all())
         ->toBe([$competency->id => ['Manager comment']]);
+});
+
+it('draws one radar line per external assessor type', function () {
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $node = fn (?Node $parent) => Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => $parent?->id,
+        'order' => 1,
+    ]);
+    $standard = $node($node(null));
+    $competency = $node($standard);
+
+    $scale = Scale::factory()->create();
+    $options = collect([2, 3, 4, 5])->mapWithKeys(fn ($value) => [
+        $value => ScaleOption::factory()->create(['scale_id' => $scale->id, 'value' => $value]),
+    ]);
+    $question = Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => $scale->id,
+        'response_type' => ResponseType::TYPE_SCALE->value,
+    ]);
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    $answers = [[null, 2], [RaterType::Peer, 3], [RaterType::Manager, 4], [RaterType::Peer, 5]];
+    foreach ($answers as [$type, $value]) {
+        $rater = Rater::factory()->create(['subject_id' => 1]);
+        if ($type) {
+            $rater->assessments()->attach($assessment->id, ['type' => $type->value, 'submitted_at' => now()]);
+        }
+        Response::factory()->create([
+            'assessment_id' => $assessment->id,
+            'rater_id' => $rater->id,
+            'question_id' => $question->id,
+            'scale_option_id' => $options[$value]->id,
+        ]);
+    }
+
+    $datasets = collect((new AssessmentReportService($framework->id, $assessment->id))
+        ->radarChart(false, true)['data']['datasets'])
+        ->pluck('data', 'label')
+        ->all();
+
+    expect($datasets)->toBe([
+        'Self' => [2.0],
+        'Manager' => [4.0],
+        'Peer' => [4.0],
+    ]);
 });

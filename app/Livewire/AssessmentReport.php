@@ -212,17 +212,8 @@ class AssessmentReport extends Component
     {
         $query = $this->assessment()?->responses();
 
-        if ($this->raterId) {
-            $query?->where('rater_id', $this->raterId);
-        } else {
-            // Self report: exclude answers from external assessors on this assessment
-            $query?->whereNotIn(
-                'rater_id',
-                AssessmentRater::query()
-                    ->where('assessment_id', $this->assessmentId)
-                    ->select('rater_id')
-            );
-        }
+        // Self report uses the self assessor's rater; removed raters' draft answers can remain on the assessment
+        $query?->where('rater_id', $this->raterId ?: $this->currentRaterId($this->assessment()));
 
         return $query?->get();
     }
