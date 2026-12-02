@@ -4,6 +4,15 @@
 # Assessment tool
 
 ---
+### v2.2.6
+> Updated: 02.12.2026
+1. Fix self assessment scores and charts including external assessors' answers
+2. Fix missing 360 average line on the radar chart
+3. Fix 360 feedback and group breakdown not showing in the report, and self reflections appearing as 360 feedback
+4. Show external assessors' comments under each competency, after the self assessor's answer
+5. Add `APP_SHOW_RATER_COMMENTS` setting to show or hide external assessors' comments in the report (default: off)
+
+---
 ### v2.2.5
 > Updated: 30.11.2026
 1. Update Filament to 5.12.2 (GHSA-j9c5-cjrv-grm4: RichEditor XSS) and livewire/livewire to 4.4.10
