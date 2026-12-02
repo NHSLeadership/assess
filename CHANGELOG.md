@@ -4,6 +4,17 @@
 # Assessment tool
 
 ---
+### v2.2.6
+> Updated: 02.12.2026
+1. Fix access control so users can only delete, view, download (PDF) and edit their own assessments, raters and variant selections
+2. Lock Livewire ID properties and require raters to be attached to the assessment they access; block saving responses after submission
+3. Disable dompdf PHP/JavaScript execution, restrict PDF resources to local/data URIs and only accept PNG data URIs for chart images
+4. Sanitise admin-authored HTML (banners, signposts, questions, node descriptions, report content) with Symfony HtmlSanitizer
+5. Trust only private-range proxies by default (configurable via `TRUSTED_PROXIES`)
+6. Expire new rater invitation links (`RATER_INVITATION_EXPIRY_DAYS`, default 90)
+7. Restrict `unserialize()` of question defaults, remove Auth0 profile debug logging and require POST for `/admin/logout`
+
+---
 ### v2.2.5
 > Updated: 30.11.2026
 1. Update Filament to 5.12.2 (GHSA-j9c5-cjrv-grm4: RichEditor XSS) and livewire/livewire to 4.4.10
