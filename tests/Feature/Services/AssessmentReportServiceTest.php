@@ -8,6 +8,7 @@ use App\Models\Node;
 use App\Models\NodeType;
 use App\Models\Question;
 use App\Models\Rater;
+use App\Models\RaterGroup;
 use App\Models\Response;
 use App\Models\Scale;
 use App\Models\ScaleOption;
@@ -146,4 +147,72 @@ it('draws one radar line per external assessor type', function () {
         'Manager' => [4.0],
         'Peer' => [4.0],
     ]);
+});
+
+it('rolls group feedback up to the standard and hides groups with fewer than three raters', function () {
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $node = fn (?Node $parent, int $order = 1) => Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => $parent?->id,
+        'order' => $order,
+    ]);
+    $standard = $node(null);
+    $competencies = [$node($standard, 1), $node($standard, 2)];
+
+    $scale = Scale::factory()->create();
+    $options = collect([2, 3, 4, 5])->mapWithKeys(fn ($value) => [
+        $value => ScaleOption::factory()->create(['scale_id' => $scale->id, 'value' => $value]),
+    ]);
+    $questions = collect($competencies)->map(fn (Node $competency) => Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => $scale->id,
+        'response_type' => ResponseType::TYPE_SCALE->value,
+    ]));
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    $answer = fn (Rater $rater, array $values) => $questions->each(fn (Question $question, int $i) => Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $rater->id,
+        'question_id' => $question->id,
+        'scale_option_id' => $options[$values[$i]]->id,
+    ]));
+
+    $answer(Rater::factory()->create(['subject_id' => 1]), [2, 2]);
+
+    // [type, group, scores for competency 1 and 2]
+    $teamA = RaterGroup::factory()->create(['subject_id' => 1, 'name' => 'Team A']);
+    $teamB = RaterGroup::factory()->create(['subject_id' => 1, 'name' => 'Team B']);
+    $raters = [
+        [RaterType::Peer, $teamA, [2, 4]],
+        [RaterType::Peer, $teamA, [3, 3]],
+        [RaterType::Peer, $teamA, [4, 5]],
+        [RaterType::Manager, $teamB, [4, 4]],
+        [RaterType::Manager, $teamB, [5, 5]],
+    ];
+    foreach ($raters as [$type, $group, $values]) {
+        $rater = Rater::factory()->create(['subject_id' => 1]);
+        $rater->assessments()->attach($assessment->id, [
+            'type' => $type->value,
+            'rater_group_id' => $group->id,
+            'submitted_at' => now(),
+        ]);
+        $answer($rater, $values);
+    }
+
+    $feedback = (new AssessmentReportService($framework->id, $assessment->id))->raterFeedbackByStandard();
+
+    expect($feedback->keys()->all())->toBe([$standard->id])
+        ->and($feedback[$standard->id]['scores_by_type']->all())->toBe([
+            RaterType::Peer->value => ['rater_count' => 3, 'average' => 3.5],
+            RaterType::Manager->value => ['rater_count' => 2, 'average' => 4.5],
+        ])
+        ->and($feedback[$standard->id]['groups']->all())->toBe([
+            'Team A' => ['rater_count' => 3, 'average' => 3.5],
+        ]);
 });

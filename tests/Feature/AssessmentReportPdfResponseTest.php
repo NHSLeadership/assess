@@ -18,8 +18,8 @@ it('returns the PDF with a Content-Length matching the byte size so truncated do
 });
 
 it('only lets the assessment owner download the PDF report', function () {
-    $owner = makeAuthUser();
-    $otherUser = makeAuthUser(['user_id' => '2000000000']);
+    $owner = makeAuthUser(['user_id' => 1000000000]);
+    $otherUser = makeAuthUser(['user_id' => 2000000000]);
     $framework = \App\Models\Framework::factory()->create();
     $otherFramework = \App\Models\Framework::factory()->create();
     $assessment = \App\Models\Assessment::factory()->create([
