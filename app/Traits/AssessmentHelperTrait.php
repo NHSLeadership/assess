@@ -157,24 +157,23 @@ trait AssessmentHelperTrait
         if (empty($this->assessmentId)) {
             return null;
         }
+
+        $query = Assessment::query()->whereKey($this->assessmentId);
+
         if (!empty($this->raterId)) {
-            $userId = Assessment::find($this->assessmentId)?->user_id;
+            // Rater access: the rater must be attached to this exact assessment.
+            $query
+                ->whereHas('raters', fn ($q) => $q->where('raters.id', $this->raterId))
+                ->with(['raters' => fn ($q) => $q->where('raters.id', $this->raterId)]);
         } else {
             $userId = $this->user()?->user_id;
+            if (empty($userId)) {
+                abort(404);
+            }
+            $query->where('user_id', $userId);
         }
 
-        $query = Assessment::query();
-
-        if (!empty($this->raterId)) {
-            $query->with(['raters' => function ($q) {
-                $q->where('raters.id', $this->raterId);
-            }]);
-        }
-
-        return $query
-            ->where('id', $this->assessmentId)
-            ->where('user_id', $userId)
-            ->firstOrFail();
+        return $query->firstOrFail();
 
     }
 

@@ -10,6 +10,8 @@ class RichTextRender
             return $html;
         }
 
+        $html = SafeHtml::clean($html);
+
         // Merge tags
         $mergeTags = [
             'userName'  => $user->name,

@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,6 +30,7 @@ class Frameworks extends Component
 
     public ?int $frameworkId = null;
 
+    #[Locked]
     public ?int $pendingDeleteId = null;
 
     public function mount(): void
@@ -95,7 +97,7 @@ class Frameworks extends Component
 
     public function askDelete(int $id): void
     {
-        $this->pendingDeleteId = $id;
+        $this->pendingDeleteId = $this->user()->assessments()->whereKey($id)->value('id');
     }
 
     public function cancelDelete(): void
@@ -111,7 +113,7 @@ class Frameworks extends Component
         }
 
         try {
-            $assessment = Assessment::findOrFail($id);
+            $assessment = $this->user()->assessments()->whereKey($id)->firstOrFail();
             $assessment->delete();
             session()->flash('success', [
                 'heading' => __('Assessment deleted'),

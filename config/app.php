@@ -129,7 +129,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'version' => '2.2.6',
+    'version' => '2.2.7',
 
     /*
     |--------------------------------------------------------------------------
@@ -151,6 +151,7 @@ return [
     'show_node_type_prefix' => env('SHOW_NODE_TYPE_PREFIX', false),
     'auth0_admin_permission_cache_ttl' => env('AUTH0_ADMIN_PERMISSION_CACHE_TTL', 300),
     'assessment_min_interval_months' => env('ASSESSMENT_MIN_INTERVAL_MONTHS', 3),
+    'rater_invitation_expiry_days' => env('RATER_INVITATION_EXPIRY_DAYS', 90),
     'pdf_engine' => env('PDF_ENGINE', 'dompdf'),
     'gotenberg_url' => env('GOTENBERG_URL', 'https://gotenberg.staging.nhsla.net'),
     'gotenberg_basic_auth_enabled' => env('GOTENBERG_BASIC_AUTH_ENABLED', false),

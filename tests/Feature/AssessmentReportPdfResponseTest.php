@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AssessmentReportPdfController;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
 
 it('returns the PDF with a Content-Length matching the byte size so truncated downloads can be detected', function () {
     $pdf = "%PDF-1.7\n\xE2\x9C\x93 binary \x00\xFF body\n%%EOF";
@@ -28,7 +31,6 @@ it('only lets the assessment owner download the PDF report', function () {
         'submitted_at' => now(),
     ]);
 
-    \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView->output')->once()->andReturn('%PDF-1.7');
     config(['app.pdf_engine' => 'dompdf']);
 
     $this->actingAs($otherUser)
@@ -41,8 +43,9 @@ it('only lets the assessment owner download the PDF report', function () {
 
     $this->actingAs($owner)
         ->post(route('assessment-report-pdf', [$framework->id, $assessment->id]))
-        ->assertOk();
-})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+});
 
 it('shows 360 comments in the PDF for competencies the user did not answer', function () {
     $owner = makeAuthUser(['user_id' => 1000000000]);
@@ -99,7 +102,7 @@ it('shows 360 comments in the PDF for competencies the user did not answer', fun
         expect($data['responses'])->toBeEmpty()
             ->and(view($view, $data)->render())->toContain('360 feedback:', 'Manager only comment');
     }
-})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+});
 
 it('blocks the PDF report and 360 comments while an external assessor is still drafting', function () {
     $owner = makeAuthUser(['user_id' => 1000000000]);
@@ -137,8 +140,56 @@ it('blocks the PDF report and 360 comments while an external assessor is still d
 
     $this->actingAs($owner)
         ->post(route('assessment-report-pdf', [$framework->id, $assessment->id]))
-        ->assertNotFound();
+        ->assertForbidden();
 
     expect((new \App\Services\AssessmentReportService($framework->id, $assessment->id))->raterCommentsByNode())
         ->toBeEmpty();
-})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+});
+
+it('does not render the PDF report for an assessment belonging to another user', function () {
+    $framework = App\Models\Framework::factory()->create();
+    $assessment = App\Models\Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => '2000000000',
+        'submitted_at' => now(),
+    ]);
+
+    $this->actingAs(makeAuthUser(['user_id' => '1000000000']))
+        ->post(route('assessment-report-pdf', [
+            'frameworkId' => $framework->id,
+            'assessmentId' => $assessment->id,
+        ]))
+        ->assertNotFound();
+});
+
+it('does not render the PDF report for an unsubmitted assessment', function () {
+    $user = makeAuthUser(['user_id' => '1000000000']);
+    $framework = App\Models\Framework::factory()->create();
+    $assessment = App\Models\Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+        'submitted_at' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('assessment-report-pdf', [
+            'frameworkId' => $framework->id,
+            'assessmentId' => $assessment->id,
+        ]))
+        ->assertNotFound();
+});
+
+it('only accepts inline PNG data URIs for chart images', function (mixed $input, bool $accepted) {
+    $method = new ReflectionMethod(AssessmentReportPdfController::class, 'sanitiseChartImage');
+    $result = $method->invoke(new AssessmentReportPdfController(), $input);
+
+    expect($result)->toBe($accepted ? $input : null);
+})->with([
+    'png data uri' => ['data:image/png;base64,iVBORw0KGgo=', true],
+    'local file' => ['/etc/passwd', false],
+    'file scheme' => ['file:///var/www/.env', false],
+    'internal url' => ['http://169.254.169.254/latest/meta-data/', false],
+    'svg data uri' => ['data:image/svg+xml;base64,PHN2Zz4=', false],
+    'html injection' => ['data:image/png;base64,AA" onerror="x', false],
+    'non-string' => [['x'], false],
+]);

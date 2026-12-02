@@ -7,14 +7,17 @@ use App\Models\Framework;
 use App\Traits\AssessmentHelperTrait;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class FrameworkInstructions extends Component
 {
     use AssessmentHelperTrait;
 
+    #[Locked]
     public ?int $frameworkId = null;
 
+    #[Locked]
     public ?int $assessmentId = null;
 
     public function mount(?int $frameworkId = null, ?int $assessmentId = null): void

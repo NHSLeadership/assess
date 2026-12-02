@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Enums\RaterType;
+use App\Models\Assessment;
 use App\Models\AssessmentRater;
 use App\Models\Rater;
 use App\Services\RaterInvitationService;
@@ -10,6 +11,8 @@ use App\Traits\AssessmentHelperTrait;
 use App\Traits\UserTrait;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Throwable;
 
@@ -18,9 +21,12 @@ class EditRater extends Component
     use AssessmentHelperTrait;
     use UserTrait;
 
+    #[Locked]
     public ?int $assessmentId = null;
+    #[Locked]
     public ?int $assessmentRaterId = null;
 
+    #[Locked]
     public ?int $raterId = null;
     public ?int $groupId = null;
 
@@ -89,6 +95,23 @@ class EditRater extends Component
         $this->refreshGroupList();
         $this->refreshRaterList();
         $this->source = request('source');
+    }
+
+    /**
+     * The subject manages raters on their own assessment, so always scope to the
+     * logged-in owner (the trait's rater-access path doesn't apply here).
+     */
+    #[Computed]
+    public function assessment(): ?Assessment
+    {
+        if (empty($this->assessmentId)) {
+            return null;
+        }
+
+        return Assessment::query()
+            ->whereKey($this->assessmentId)
+            ->where('user_id', $this->user()?->user_id)
+            ->firstOrFail();
     }
 
     protected function existingRaterRules(): array
@@ -177,6 +200,9 @@ class EditRater extends Component
 
     public function store(): void
     {
+        // Ensures the assessment still belongs to the current user.
+        $this->assessment();
+
         try {
 
             if ($this->showNewRater) {
@@ -208,9 +234,11 @@ class EditRater extends Component
 
             if ($this->assessmentRaterId) {
 
-                $assessmentRater = AssessmentRater::findOrFail(
-                    $this->assessmentRaterId
-                );
+                $assessmentRater = AssessmentRater::query()
+                    ->whereKey($this->assessmentRaterId)
+                    ->where('assessment_id', $this->assessmentId)
+                    ->whereNull('submitted_at')
+                    ->firstOrFail();
 
                 if ($this->showNewRater) {
                     $rater->update([
@@ -334,7 +362,10 @@ class EditRater extends Component
             return;
         }
 
-        $rater = Rater::findOrFail($this->selectedRaterId);
+        $rater = Rater::query()
+            ->whereKey($this->selectedRaterId)
+            ->where('subject_id', $this->user()?->user_id)
+            ->firstOrFail();
 
         $this->raterId = $rater->id;
         $this->name = $rater->name;

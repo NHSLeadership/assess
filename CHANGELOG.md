@@ -4,7 +4,7 @@
 # Assessment tool
 
 ---
-### v2.2.6
+### v2.2.7
 > Updated: 02.12.2026
 1. Fix self assessment scores and charts including external assessors' answers
 2. Radar chart shows a line for each external assessor type (Manager, Peer, Report, Other), matching the bar charts
@@ -15,6 +15,17 @@
 7. Exclude removed external assessors' draft answers from self scores
 8. Only allow the assessment owner to download the PDF report, and only once all external assessors have submitted
 9. Start each standard's chart on a new page in the PDF report and improve spacing around 360 feedback and development resources
+
+---
+### v2.2.6
+> Updated: 02.12.2026
+1. Fix access control so users can only delete, view, download (PDF) and edit their own assessments, raters and variant selections
+2. Lock Livewire ID properties and require raters to be attached to the assessment they access; block saving responses after submission
+3. Disable dompdf PHP/JavaScript execution, restrict PDF resources to local/data URIs and only accept PNG data URIs for chart images
+4. Sanitise admin-authored HTML (banners, signposts, questions, node descriptions, report content) with Symfony HtmlSanitizer
+5. Trust only private-range proxies by default (configurable via `TRUSTED_PROXIES`)
+6. Expire new rater invitation links (`RATER_INVITATION_EXPIRY_DAYS`, default 90)
+7. Restrict `unserialize()` of question defaults, remove Auth0 profile debug logging and require POST for `/admin/logout`
 
 ---
 ### v2.2.5

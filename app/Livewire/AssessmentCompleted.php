@@ -8,6 +8,7 @@ use App\Models\AssessmentRater;
 use App\Traits\AssessmentHelperTrait;
 use Illuminate\Support\Facades\URL;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class AssessmentCompleted extends Component
@@ -15,9 +16,11 @@ class AssessmentCompleted extends Component
     use AssessmentHelperTrait;
 
     /** int|null */
+    #[Locked]
     public $assessmentId;
 
     /** int|null */
+    #[Locked]
     public $raterId;
 
     protected ?AssessmentRater $cachedAssessmentRater = null;

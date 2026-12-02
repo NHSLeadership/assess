@@ -131,7 +131,7 @@ if (!empty(Auth()?->user()?->user_id)) {
 <br><br>
 
 @if(filled(data_get($framework, 'report_intro')))
-    <p>{!! data_get($framework, 'report_intro') !!}</p>
+    <p>{!! \App\Support\SafeHtml::clean(data_get($framework, 'report_intro')) !!}</p>
 @endif
 
 @if(filled($frameworkCustomHtml))
@@ -294,11 +294,11 @@ if (!empty(Auth()?->user()?->user_id)) {
                 <li class="task-item">
                     <strong>{{ data_get($response, 'question.node.name') }}</strong><br>
 
-                    {!! \App\Services\QuestionTextResolver::textFor(
+                    {!! \App\Support\SafeHtml::clean(\App\Services\QuestionTextResolver::textFor(
                             $assessment,
                                 $rater?->pivot,
                             data_get($response, 'question.id')
-                        ) ?? data_get($response, 'question.hint') !!}
+                        ) ?? data_get($response, 'question.hint')) !!}
 
                     @if (data_get($response, 'question.response_type') === \App\Enums\ResponseType::TYPE_TEXTAREA->value)
                         <div style="margin-top: 5px;">{{ data_get($response, 'textarea') }}</div>
@@ -370,28 +370,11 @@ if (!empty(Auth()?->user()?->user_id)) {
 <section id="report-end-text">
     @if (!empty(data_get($framework, 'report_ending')))
         <div class="page-break"></div>
-        {!! data_get($framework, 'report_ending') !!}
+        {!! \App\Support\SafeHtml::clean(data_get($framework, 'report_ending')) !!}
     @endif
 </section>
 
 
-{{-- REPEATING FOOTER --}}
-<footer style="bottom: 0; left: 0; right: 0; height: 30px; text-align: center;">
-    <script type="text/php">
-        if (isset($pdf)) {
-            $text = "Page {PAGE_NUM} of {PAGE_COUNT}";
-            $font = $fontMetrics->get_font("Arial", "normal");
-            $size = 10;
-            // measure the sample so centering accounts for max width of the tokens
-            $sample = "Page 100 of 100";
-            $width = $fontMetrics->get_text_width($sample, $font, $size);
-            $x = ($pdf->get_width() - $width) / 2;
-            $y = $pdf->get_height() - 35;
-            $color = array(0, 0, 0);
-            $pdf->page_text($x, $y, $text, $font, $size, $color);
-        }
-    </script>
-</footer>
 
 </body>
 </html>

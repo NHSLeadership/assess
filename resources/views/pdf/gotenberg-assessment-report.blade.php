@@ -152,7 +152,7 @@
     <br><br>
 
     @if(filled(data_get($framework, 'report_intro')))
-        <p>{!! data_get($framework, 'report_intro') !!}</p>
+        <p>{!! \App\Support\SafeHtml::clean(data_get($framework, 'report_intro')) !!}</p>
     @endif
 
     @if(filled($frameworkCustomHtml))
@@ -316,11 +316,11 @@
                     <li class="task-item">
                         <strong>{{ data_get($response, 'question.node.name') }}</strong><br>
 
-                        {!! \App\Services\QuestionTextResolver::textFor(
+                        {!! \App\Support\SafeHtml::clean(\App\Services\QuestionTextResolver::textFor(
                                 $assessment,
                                 $rater?->pivot,
                                 data_get($response, 'question.id')
-                            ) ?? data_get($response, 'question.hint') !!}
+                            ) ?? data_get($response, 'question.hint')) !!}
 
                         @if (data_get($response, 'question.response_type') === \App\Enums\ResponseType::TYPE_TEXTAREA->value)
                             <div style="margin-top: 5px;">{{ data_get($response, 'textarea') }}</div>
@@ -395,7 +395,7 @@
     <section id="report-end-text">
         @if (!empty(data_get($framework, 'report_ending')))
             <div class="page-break"></div>
-            {!! data_get($framework, 'report_ending') !!}
+            {!! \App\Support\SafeHtml::clean(data_get($framework, 'report_ending')) !!}
         @endif
     </section>
 

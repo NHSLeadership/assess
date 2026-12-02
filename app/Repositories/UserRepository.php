@@ -9,7 +9,6 @@ use Auth0\Laravel\UserRepositoryAbstract;
 use Auth0\Laravel\UserRepositoryContract;
 use Auth0\Laravel\Users\StatelessUser;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Facades\Log;
 
 final class UserRepository extends UserRepositoryAbstract implements UserRepositoryContract
 {
@@ -45,10 +44,6 @@ final class UserRepository extends UserRepositoryAbstract implements UserReposit
         $user['timezone'] = $user[$prefix.'/timezone'] ?? $user['timezone'] ?? '';
         $user['updated_at'] = $user[$prefix.'/updated_at'] ?? $user['updated_at'] ?? '';
         $user['user_metadata'] = $user[$prefix.'/user_metadata'] ?? $user['user_metadata'] ?? '';
-
-        if (config('app.debug')) {
-            Log::debug(serialize([$user]));
-        }
 
         return $user;
     }
