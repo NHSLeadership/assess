@@ -31,6 +31,8 @@ class AssessmentReportPdfController extends Controller
                 || $assessment->framework_id !== $service->frameworkId,
             404
         );
+        // Same as the Livewire report: nothing until the self assessment and all external assessments are submitted
+        abort_unless($assessment->reportAvailable(), 404);
 
         $barImagesRaw = json_decode($request->barImages, true) ?? [];
 

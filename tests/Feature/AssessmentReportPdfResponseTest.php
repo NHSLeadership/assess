@@ -25,6 +25,7 @@ it('only lets the assessment owner download the PDF report', function () {
     $assessment = \App\Models\Assessment::factory()->create([
         'framework_id' => $framework->id,
         'user_id' => $owner->user_id,
+        'submitted_at' => now(),
     ]);
 
     \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView->output')->once()->andReturn('%PDF-1.7');
@@ -98,4 +99,46 @@ it('shows 360 comments in the PDF for competencies the user did not answer', fun
         expect($data['responses'])->toBeEmpty()
             ->and(view($view, $data)->render())->toContain('360 feedback:', 'Manager only comment');
     }
+})->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);
+
+it('blocks the PDF report and 360 comments while an external assessor is still drafting', function () {
+    $owner = makeAuthUser(['user_id' => 1000000000]);
+    config(['app.show_rater_comments' => true, 'app.pdf_engine' => 'dompdf']);
+
+    $framework = \App\Models\Framework::factory()->create();
+    $nodeType = \App\Models\NodeType::factory()->create();
+    $competency = \App\Models\Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+    ]);
+    $question = \App\Models\Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => \App\Models\Scale::factory()->create()->id,
+        'response_type' => \App\Enums\ResponseType::TYPE_TEXTAREA->value,
+    ]);
+    $assessment = \App\Models\Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $owner->user_id,
+        'submitted_at' => now(),
+    ]);
+
+    $pendingRater = \App\Models\Rater::factory()->create(['subject_id' => $owner->user_id]);
+    $pendingRater->assessments()->attach($assessment->id, [
+        'type' => \App\Enums\RaterType::Peer->value,
+        'submitted_at' => null,
+    ]);
+    \App\Models\Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $pendingRater->id,
+        'question_id' => $question->id,
+        'scale_option_id' => null,
+        'textarea' => 'Draft comment',
+    ]);
+
+    $this->actingAs($owner)
+        ->post(route('assessment-report-pdf', [$framework->id, $assessment->id]))
+        ->assertNotFound();
+
+    expect((new \App\Services\AssessmentReportService($framework->id, $assessment->id))->raterCommentsByNode())
+        ->toBeEmpty();
 })->uses(\Illuminate\Foundation\Testing\RefreshDatabase::class);

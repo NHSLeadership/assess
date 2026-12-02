@@ -13,7 +13,7 @@
 5. Add `APP_SHOW_RATER_COMMENTS` setting to show or hide external assessors' comments in the report (default: off)
 6. Show external assessors' comments for competencies the self assessor did not answer
 7. Exclude removed external assessors' draft answers from self scores
-8. Only allow the assessment owner to download the PDF report
+8. Only allow the assessment owner to download the PDF report, and only once all external assessors have submitted
 9. Start each standard's chart on a new page in the PDF report and improve spacing around 360 feedback and development resources
 
 ---

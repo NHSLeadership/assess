@@ -33,6 +33,9 @@ class AssessmentReportService
 
     private ?int $selfRaterId = null;
 
+    /** @var array<string, Collection> */
+    private array $responsesByRaterType = [];
+
     private const MIN_GROUP_SIZE = 3;
 
     public function __construct(
@@ -428,14 +431,16 @@ class AssessmentReportService
         RaterType $type
     ): Collection
     {
-        $raterIds = AssessmentRater::query()
-            ->where('assessment_id', $this->assessmentId)
-            ->where('type', $type)
-            ->pluck('rater_id');
-
-        return $this->assessment()
+        // Memoised: called for every node in the bar and radar charts
+        return $this->responsesByRaterType[$type->value] ??= $this->assessment()
             ->responses
-            ->whereIn('rater_id', $raterIds);
+            ->whereIn(
+                'rater_id',
+                AssessmentRater::query()
+                    ->where('assessment_id', $this->assessmentId)
+                    ->where('type', $type)
+                    ->pluck('rater_id')
+            );
     }
 
     public function signpostsForNode(Node $node): array
@@ -567,11 +572,12 @@ class AssessmentReportService
 
     /**
      * External assessor comments keyed by the node the question belongs to (competency).
-     * Hidden unless APP_SHOW_RATER_COMMENTS is enabled.
+     * Hidden unless APP_SHOW_RATER_COMMENTS is enabled and all external assessors have submitted.
      */
     public function raterCommentsByNode(): Collection
     {
-        if (! config('app.show_rater_comments')) {
+        // Never expose draft comments: only once every external assessor has submitted
+        if (! config('app.show_rater_comments') || ! $this->assessment()->reportAvailable()) {
             return collect();
         }
 

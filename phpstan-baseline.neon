@@ -978,7 +978,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$question\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Services/AssessmentReportService.php
 
 		-
@@ -990,7 +990,13 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$scaleOption\.$#'
 			identifier: property.notFound
-			count: 6
+			count: 5
+			path: app/Services/AssessmentReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$textarea\.$#'
+			identifier: property.notFound
+			count: 1
 			path: app/Services/AssessmentReportService.php
 
 		-
