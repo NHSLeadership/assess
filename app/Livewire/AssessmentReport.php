@@ -51,6 +51,8 @@ class AssessmentReport extends Component
 
     public Collection $raterFeedback;
 
+    public Collection $raterComments;
+
     public bool $reportAvailable = true;
 
     public int $totalRaters = 0;
@@ -77,6 +79,7 @@ class AssessmentReport extends Component
         }
 
         $this->raterFeedback = collect();
+        $this->raterComments = collect();
 
         // Validate framework
         if (!$this->framework() instanceof \App\Models\Framework) {
@@ -131,11 +134,11 @@ class AssessmentReport extends Component
         $this->reportAvailable =
             $this->totalRaters === 0 || $this->completedRaters === $this->totalRaters;
 
-        $service = new AssessmentReportService(
-            $frameworkId,
-            $assessmentId,
-            $this->raterId
-        );
+        $service = app(AssessmentReportService::class, [
+            'frameworkId' => $frameworkId,
+            'assessmentId' => $assessmentId,
+            'raterId' => $this->raterId,
+        ]);
 
         $this->variantAttributeLabel = $service->variantAttributeLabel();
 
@@ -144,6 +147,7 @@ class AssessmentReport extends Component
         }
 
         $this->raterFeedback = $service->raterFeedbackByStandard();
+        $this->raterComments = $service->raterCommentsByNode();
 
         $radar = $service->radarChart(
             hasRaters: $this->totalRaters > 0
@@ -218,12 +222,10 @@ class AssessmentReport extends Component
     #[Computed]
     public function responses(): ?Collection
     {
-        //return $this->assessment()?->responses()->get();
         $query = $this->assessment()?->responses();
 
-        if ($this->raterId) {
-            $query->where('rater_id', $this->raterId);
-        }
+        // Self report uses the self assessor's rater; removed raters' draft answers can remain on the assessment
+        $query?->where('rater_id', $this->raterId ?: $this->currentRaterId($this->assessment()));
 
         return $query?->get();
     }

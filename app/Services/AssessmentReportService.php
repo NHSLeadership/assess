@@ -29,6 +29,13 @@ class AssessmentReportService
 
     private readonly ?Rater $rater;
 
+    private ?array $externalRaterIds = null;
+
+    private ?int $selfRaterId = null;
+
+    /** @var array<string, Collection> */
+    private array $responsesByRaterType = [];
+
     private const MIN_GROUP_SIZE = 3;
 
     public function __construct(
@@ -70,11 +77,33 @@ class AssessmentReportService
 
     public function responses(): ?Collection
     {
+        if ($this->raterId) {
+            return $this->assessment->responses->where('rater_id', $this->raterId);
+        }
+
+        // Self report: only the self assessor's answers. Excluding current external raters isn't
+        // enough, as removed raters' draft answers can remain on the assessment.
         return $this->assessment->responses
-            ->when(
-                $this->raterId,
-                fn ($responses) => $responses->where('rater_id', $this->raterId)
-            );
+            ->where('rater_id', $this->selfRaterId());
+    }
+
+    /**
+     * The self assessor's rater record: the oldest rater for the assessment owner (as used by Questions::selfRater()).
+     */
+    private function selfRaterId(): ?int
+    {
+        return $this->selfRaterId ??= Rater::query()
+            ->where('subject_id', $this->assessment->user_id)
+            ->orderBy('id')
+            ->value('id');
+    }
+
+    private function externalRaterIds(): array
+    {
+        return $this->externalRaterIds ??= AssessmentRater::query()
+            ->where('assessment_id', $this->assessmentId)
+            ->pluck('rater_id')
+            ->all();
     }
 
     public function scaleOptions(): array
@@ -120,10 +149,7 @@ class AssessmentReportService
         $labels = [];
         $selfValues = [];
 
-        $raterTypes = AssessmentRater::query()
-            ->where('assessment_id', $this->assessmentId)
-            ->pluck('type')
-            ->unique();
+        $raterTypes = $this->raterTypes();
 
         $raterTypeValues = [];
 
@@ -153,30 +179,9 @@ class AssessmentReportService
             'borderWidth' => 1,
         ]];
 
-        $colours = [
-            RaterType::Manager->value => [
-                'background' => '#dbeafe',
-                'border' => '#2563eb',
-            ],
-            RaterType::Peer->value => [
-                'background' => '#dcfce7',
-                'border' => '#16a34a',
-            ],
-            RaterType::Report->value => [
-                'background' => '#fef3c7',
-                'border' => '#d97706',
-            ],
-            RaterType::Other->value => [
-                'background' => '#e5e7eb',
-                'border' => '#6b7280',
-            ],
-        ];
         foreach ($raterTypes as $type) {
 
-            $colour = $colours[$type->value] ?? [
-                'background' => '#e5e7eb',
-                'border' => '#6b7280',
-            ];
+            $colour = $this->raterTypeColour($type);
 
             $data = $raterTypeValues[$type->value] ?? [];
 
@@ -232,7 +237,8 @@ class AssessmentReportService
         $labels = [];
 
         $selfValues = [];
-        $raterValues = [];
+        $raterTypes = $hasRaters ? $this->raterTypes() : collect();
+        $raterTypeValues = [];
 
         $scaleOptions = $this->scaleOptions();
         $scaleOptionsModified = array_values($scaleOptions);
@@ -247,8 +253,11 @@ class AssessmentReportService
 
             $selfValues[] = $this->averageForNode($standard);
 
-            if ($hasRaters) {
-                $raterValues[] = $this->averageRaterScoreForStandard($standard);
+            foreach ($raterTypes as $type) {
+                $raterTypeValues[$type->value][] = $this->averageForNode(
+                    $standard,
+                    $this->responsesForRaterType($type)->filter(fn ($response) => $response->scaleOption)
+                );
             }
         }
 
@@ -264,13 +273,22 @@ class AssessmentReportService
             ],
         ];
 
-        if ($hasRaters) {
+        // One line per assessor type, matching the bar charts
+        foreach ($raterTypes as $type) {
+            $data = $raterTypeValues[$type->value] ?? [];
+
+            if (collect($data)->filter(fn ($value) => $value !== null)->isEmpty()) {
+                continue;
+            }
+
+            $colour = $this->raterTypeColour($type)['border'];
+
             $datasets[] = [
-                'label' => '360',
-                'data' => $raterValues,
+                'label' => str_replace('_', ' ', $type->name),
+                'data' => $data,
                 'backgroundColor' => 'transparent',
-                'borderColor' => '#00853F',
-                'pointBackgroundColor' => '#00853F',
+                'borderColor' => $colour,
+                'pointBackgroundColor' => $colour,
                 'borderWidth' => 3,
                 'borderDash' => [8, 4],
                 'fill' => false,
@@ -383,18 +401,46 @@ class AssessmentReportService
         );
     }
 
+    /**
+     * @return Collection<int, RaterType>
+     */
+    private function raterTypes(): Collection
+    {
+        return AssessmentRater::query()
+            ->where('assessment_id', $this->assessmentId)
+            ->pluck('type')
+            ->unique(fn (RaterType $type) => $type->value)
+            ->sortBy(fn (RaterType $type) => array_search($type, RaterType::cases(), true))
+            ->values();
+    }
+
+    /**
+     * @return array{background: string, border: string}
+     */
+    private function raterTypeColour(RaterType $type): array
+    {
+        return match ($type) {
+            RaterType::Manager => ['background' => '#dbeafe', 'border' => '#2563eb'],
+            RaterType::Peer => ['background' => '#dcfce7', 'border' => '#16a34a'],
+            RaterType::Report => ['background' => '#fef3c7', 'border' => '#d97706'],
+            default => ['background' => '#e5e7eb', 'border' => '#6b7280'],
+        };
+    }
+
     private function responsesForRaterType(
         RaterType $type
     ): Collection
     {
-        $raterIds = AssessmentRater::query()
-            ->where('assessment_id', $this->assessmentId)
-            ->where('type', $type)
-            ->pluck('rater_id');
-
-        return $this->assessment()
+        // Memoised: called for every node in the bar and radar charts
+        return $this->responsesByRaterType[$type->value] ??= $this->assessment()
             ->responses
-            ->whereIn('rater_id', $raterIds);
+            ->whereIn(
+                'rater_id',
+                AssessmentRater::query()
+                    ->where('assessment_id', $this->assessmentId)
+                    ->where('type', $type)
+                    ->pluck('rater_id')
+            );
     }
 
     public function signpostsForNode(Node $node): array
@@ -438,15 +484,22 @@ class AssessmentReportService
 
         $responses = $this->assessment()
             ->responses
-            ->whereNotNull('rater_id')
+            ->whereIn('rater_id', $this->externalRaterIds())
             ->loadMissing([
                 'question.node',
                 'scaleOption',
                 'rater',
             ]);
 
+        $nodesById = $this->nodes()->keyBy('id');
+
+        // Feedback is reported per standard: leaf (competency) questions roll up to their parent.
         return $responses
-            ->groupBy('question.node_id')
+            ->groupBy(function ($response) use ($nodesById) {
+                $node = $nodesById->get($response->question?->node_id);
+
+                return $node && $node->children->isEmpty() ? $node->parent_id : $node?->id;
+            })
             ->map(function (Collection $standardResponses) use ($assessmentRaters) {
 
                 $scoresByType = $standardResponses
@@ -510,41 +563,41 @@ class AssessmentReportService
                         ];
                     });
 
-                $comments = $standardResponses
-                    ->pluck('textarea')
-                    ->filter()
-                    ->shuffle()
-                    ->values();
-
                 return [
                     'scores_by_type' => $scoresByType,
                     'groups' => $groups,
-                    'comments' => $comments,
                 ];
             });
+    }
+
+    /**
+     * External assessor comments keyed by the node the question belongs to (competency).
+     * Hidden unless APP_SHOW_RATER_COMMENTS is enabled and all external assessors have submitted.
+     */
+    public function raterCommentsByNode(): Collection
+    {
+        // Never expose draft comments: only once every external assessor has submitted
+        if (! config('app.show_rater_comments') || ! $this->assessment()->reportAvailable()) {
+            return collect();
+        }
+
+        return $this->assessment()
+            ->responses
+            ->whereIn('rater_id', $this->externalRaterIds())
+            ->loadMissing('question')
+            ->filter(fn ($response) => filled($response->textarea))
+            ->groupBy(fn ($response) => $response->question?->node_id)
+            ->map(fn (Collection $responses) => $responses->pluck('textarea')->shuffle()->values());
     }
 
     public function averageRaterScoreForStandard(Node $standard): ?float
     {
         $responses = $this->assessment()
             ->responses
-            ->whereNotNull('rater_id')
-            ->filter(fn ($response) =>
-                $response->question?->node_id === $standard->id
-                && $response->question?->response_type === ResponseType::TYPE_SCALE->value
-                && $response->scaleOption
-            );
+            ->whereIn('rater_id', $this->externalRaterIds())
+            ->filter(fn ($response) => $response->scaleOption);
 
-        if ($responses->isEmpty()) {
-            return null;
-        }
-
-        return round(
-            $responses->avg(
-                fn ($response) => (int) $response->scaleOption->value
-            ),
-            1
-        );
+        return $this->averageForNode($standard, $responses);
     }
 
     private function childNodesHaveRaterQuestions(Node $node): bool
