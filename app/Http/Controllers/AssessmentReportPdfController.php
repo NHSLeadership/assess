@@ -68,6 +68,16 @@ class AssessmentReportPdfController extends Controller
         Request $request,
         bool $forGotenberg
     ): array {
+        // Same ownership rule as the Livewire report: only the assessment's owner may download it
+        $assessment = $service->assessment();
+        abort_if(
+            $assessment->user_id !== $request->user()?->user_id
+                || $assessment->framework_id !== $service->frameworkId,
+            404
+        );
+        // Same as the Livewire report: nothing until the self assessment and all external assessments are submitted
+        abort_unless($assessment->reportAvailable(), 404);
+
         $barImagesRaw = json_decode($request->barImages, true) ?? [];
 
         $barImages = collect(is_array($barImagesRaw) ? $barImagesRaw : [])
@@ -112,6 +122,7 @@ class AssessmentReportPdfController extends Controller
             'isMobile' => false,
             'variantAttributeLabel' => $service->variantAttributeLabel(),
             'raterFeedback' => $service->raterFeedbackByStandard(),
+            'raterComments' => $service->raterCommentsByNode(),
             'reportService' => $service,
             'totalRaters' => $service->assessment()->raters()->count(),
 

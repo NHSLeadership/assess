@@ -127,8 +127,9 @@ it('populates report data when framework and assessment are valid and submitted'
         'node_type_id' => $nodeType->id,
     ]);
 
-    // Mock the service that mount() instantiates
-    $service = Mockery::mock('overload:'.AssessmentReportService::class);
+    // Mock the service that mount() resolves from the container
+    $service = Mockery::mock(AssessmentReportService::class);
+    $this->app->bind(AssessmentReportService::class, fn () => $service);
     $service->shouldReceive('barChart')
         ->with($node, false)
         ->andReturn([
@@ -143,6 +144,7 @@ it('populates report data when framework and assessment are valid and submitted'
     $service->shouldReceive('nodes')->andReturn(collect([$node]));
     $service->shouldReceive('signpostsForNode')->with($node)->andReturn(['signpost']);
     $service->shouldReceive('raterFeedbackByStandard')->andReturn(collect());
+    $service->shouldReceive('raterCommentsByNode')->andReturn(collect());
 
     $component = new AssessmentReport;
     $component->mount($framework->id, $assessment->id);
@@ -285,6 +287,50 @@ it('returns responses for the assessment', function () {
 
 });
 
+it('excludes external assessor responses from the self report', function () {
+    $framework = Framework::factory()->create();
+
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    $node = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => NodeType::factory()->create()->id,
+    ]);
+    $question = Question::factory()->create(['node_id' => $node->id]);
+    $scale = Scale::factory()->create();
+    $scaleOption = ScaleOption::factory()->create(['scale_id' => $scale->id]);
+
+    $selfRater = Rater::factory()->create(['subject_id' => 1]);
+    $manager = Rater::factory()->create(['subject_id' => 1]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => RaterType::Manager->value,
+    ]);
+
+    $selfResponse = Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $selfRater->id,
+        'question_id' => $question->id,
+        'scale_option_id' => $scaleOption->id,
+    ]);
+    Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $question->id,
+        'scale_option_id' => $scaleOption->id,
+    ]);
+
+    $this->actingAs(makeAuthUser(['user_id' => 1]));
+
+    $component = new AssessmentReport;
+    $component->assessmentId = $assessment->id;
+
+    expect($component->responses()->pluck('id')->all())->toBe([$selfResponse->id]);
+});
+
 it('returns the rater for the assessment', function () {
     $framework = Framework::factory()->create();
 
@@ -316,4 +362,53 @@ it('returns the rater for the assessment', function () {
     $result = $component->rater();
 
     expect($result?->id)->toBe($rater->id);
+});
+
+it('shows 360 comments for competencies the user did not answer', function () {
+    config(['app.show_rater_comments' => true]);
+    $owner = makeAuthUser(['user_id' => 1]);
+
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $standard = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => null,
+        'order' => 1,
+    ]);
+    $competency = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        'parent_id' => $standard->id,
+        'order' => 1,
+    ]);
+    $question = Question::factory()->create([
+        'node_id' => $competency->id,
+        'scale_id' => Scale::factory()->create()->id,
+        'response_type' => \App\Enums\ResponseType::TYPE_TEXTAREA->value,
+    ]);
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    Rater::factory()->create(['subject_id' => 1]);
+    $manager = Rater::factory()->create(['subject_id' => 1]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => RaterType::Manager->value,
+        'submitted_at' => now(),
+    ]);
+    Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $question->id,
+        'scale_option_id' => null,
+        'textarea' => 'Manager only comment',
+    ]);
+
+    \Livewire\Livewire::actingAs($owner)
+        ->test(AssessmentReport::class, ['frameworkId' => $framework->id, 'assessmentId' => $assessment->id])
+        ->assertSee('360 feedback:')
+        ->assertSee('Manager only comment');
 });
