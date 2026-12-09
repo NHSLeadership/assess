@@ -1,0 +1,13 @@
+#!/command/with-contenv bash
+# Laravel queue worker in the worker deployment (ROLE=CRON). The scheduler
+# queues SendRetentionWarnings and DeleteExpiredAssessments on the default
+# connection (database), so without this they never run. Other roles (the web
+# pods) park here instead of exiting, as s6 would otherwise restart it every second.
+if [ "$ROLE" == "CRON" ]; then
+  cd /app-shared || exit 1
+  # --max-time: exit after an hour (between jobs) and let s6 start a fresh
+  # worker, so state cached in the process can't go stale.
+  # exec, so the SIGTERM s6 sends on shutdown reaches php and it stops cleanly
+  exec /usr/bin/php artisan queue:work --tries=3 --timeout=1800 --max-time=3600 --queue=default
+fi
+exec sleep infinity
