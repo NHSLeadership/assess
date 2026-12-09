@@ -4,6 +4,12 @@
 # Assessment tool
 
 ---
+### v2.2.8
+> Updated: 09.12.2026
+1. Run a queue worker in the worker pod, so the scheduled retention jobs (expiry warnings and deletion of expired assessments) are processed; until now they were queued but never ran
+2. Rebuilt on the updated nhsl-ubuntu-phpv2 base image (Debian trixie, s6-overlay 3.2.3.2, msmtp)
+
+---
 ### v2.2.7
 > Updated: 02.12.2026
 1. Fix self assessment scores and charts including external assessors' answers
