@@ -23,12 +23,14 @@ class Question extends Model implements Auditable
         'response_type',
         'scale_id',
         'required',
+        'allow_reflection',
         'order',
         'active',
     ];
 
     protected $casts = [
         'required' => 'boolean',
+        'allow_reflection' => 'boolean',
         'active' => 'boolean',
     ];
 
