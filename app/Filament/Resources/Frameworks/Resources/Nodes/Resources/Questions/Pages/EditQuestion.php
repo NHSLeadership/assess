@@ -7,7 +7,6 @@ use App\Filament\Resources\Frameworks\Resources\Nodes\Resources\Questions\Questi
 use App\Models\Question;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class EditQuestion extends EditRecord
@@ -33,8 +32,6 @@ class EditQuestion extends EditRecord
             ->modalSubmitActionLabel(__('messages.question_reflection_off_confirm_button'));
     }
 
-
-
     private function isTurningOffReflectionInUse(): bool
     {
         $record = $this->getRecord();
@@ -52,18 +49,5 @@ class EditQuestion extends EditRecord
         return $isScale
             && $isDisablingReflection
             && $record->responses()->exists();
-    }
-
-    protected function afterSave(): void
-    {
-        Notification::make()
-            ->title('Test notification')
-            ->success()
-            ->send();
-
-        logger()->info('Filament notification session', [
-            'session_id' => session()->getId(),
-            'mailbox' => session()->get('filament.notifications'),
-        ]);
     }
 }
