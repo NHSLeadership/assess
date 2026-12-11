@@ -410,7 +410,7 @@
                 @php
                     // External assessors' comments on the whole standard, shown after its last competency
                     $standardRaterComments = $node->children->isEmpty() && $node->parent_id
-                        && $node->parent?->children->last()?->id === $node->id
+                        && $this->nodes->where('parent_id', $node->parent_id)->last()?->id === $node->id
                             ? $raterComments->get($node->parent_id)
                             : null;
                 @endphp

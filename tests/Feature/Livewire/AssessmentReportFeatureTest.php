@@ -412,3 +412,51 @@ it('shows 360 comments for competencies the user did not answer', function () {
         ->assertSee('360 feedback:')
         ->assertSee('Manager only comment');
 });
+
+it('shows standard 360 feedback when the last competency has no questions', function () {
+    config(['app.show_rater_comments' => true]);
+    $owner = makeAuthUser(['user_id' => 1]);
+
+    $framework = Framework::factory()->create();
+    $nodeType = NodeType::factory()->create();
+    $node = fn (array $attributes) => Node::factory()->create([
+        'framework_id' => $framework->id,
+        'node_type_id' => $nodeType->id,
+        ...$attributes,
+    ]);
+    $standard = $node(['parent_id' => null, 'order' => 1, 'name' => 'Standard A']);
+    $answered = $node(['parent_id' => $standard->id, 'order' => 2]);
+    $node(['parent_id' => $standard->id, 'order' => 3]);
+
+    $scale = Scale::factory()->create();
+    Question::factory()->create(['node_id' => $answered->id, 'scale_id' => $scale->id]);
+    $notes = Question::factory()->create([
+        'node_id' => $standard->id,
+        'scale_id' => $scale->id,
+        'response_type' => \App\Enums\ResponseType::TYPE_TEXTAREA->value,
+    ]);
+    $assessment = Assessment::factory()->create([
+        'user_id' => 1,
+        'framework_id' => $framework->id,
+        'submitted_at' => now(),
+    ]);
+
+    Rater::factory()->create(['subject_id' => 1]);
+    $manager = Rater::factory()->create(['subject_id' => 1]);
+    $manager->assessments()->attach($assessment->id, [
+        'type' => RaterType::Manager->value,
+        'submitted_at' => now(),
+    ]);
+    Response::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $manager->id,
+        'question_id' => $notes->id,
+        'scale_option_id' => null,
+        'textarea' => 'Standard level comment',
+    ]);
+
+    \Livewire\Livewire::actingAs($owner)
+        ->test(AssessmentReport::class, ['frameworkId' => $framework->id, 'assessmentId' => $assessment->id])
+        ->assertSee('360 feedback on Standard A')
+        ->assertSee('Standard level comment');
+});
