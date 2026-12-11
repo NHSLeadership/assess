@@ -15,6 +15,7 @@ test('question has expected fillable attributes', function () {
         'response_type',
         'scale_id',
         'required',
+        'allow_reflection',
         'order',
         'active',
     ]);

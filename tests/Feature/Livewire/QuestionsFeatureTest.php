@@ -756,3 +756,70 @@ it('rejects saving responses once the assessment has been submitted', function (
 
     expect(Response::where('assessment_id', $assessment->id)->count())->toBe(0);
 });
+
+it('shows all of a node\'s questions on one page', function () {
+    $user = makeAuthUser();
+    Livewire::actingAs($user);
+
+    ['framework' => $framework, 'node' => $node] = createNodeWithQuestions(0);
+    ['scale' => $scale] = createScaleWithOption();
+
+    Question::factory()->count(4)->create([
+        'node_id' => $node->id,
+        'response_type' => ResponseType::TYPE_SCALE->value,
+        'scale_id' => $scale->id,
+        'required' => 1,
+    ]);
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $questions = Livewire::test(Questions::class, ['assessmentId' => $assessment->id])
+        ->viewData('questions');
+
+    expect($questions)->toHaveCount(4)
+        ->and($questions->hasMorePages())->toBeFalse();
+});
+
+it('shows and saves the reflection box only for questions that allow it', function () {
+    $user = makeAuthUser();
+    Livewire::actingAs($user);
+    $rater = raterForUser($user);
+
+    ['framework' => $framework, 'node' => $node] = createNodeWithQuestions(0);
+    ['scale' => $scale, 'scaleOption' => $scaleOption] = createScaleWithOption();
+
+    $attributes = [
+        'node_id' => $node->id,
+        'response_type' => ResponseType::TYPE_SCALE->value,
+        'scale_id' => $scale->id,
+        'required' => 1,
+    ];
+    $withReflection = Question::factory()->create($attributes + ['order' => 1, 'allow_reflection' => true]);
+    $withoutReflection = Question::factory()->create($attributes + ['order' => 2, 'allow_reflection' => false]);
+
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+    ]);
+    AssessmentRater::factory()->create([
+        'assessment_id' => $assessment->id,
+        'rater_id' => $rater->id,
+    ]);
+
+    Livewire::test(Questions::class, ['assessmentId' => $assessment->id])
+        ->assertSeeHtml('data.question_'.$withReflection->id.'_reflection')
+        ->assertDontSeeHtml('data.question_'.$withoutReflection->id.'_reflection')
+        ->set('data', [
+            'question_'.$withReflection->id => $scaleOption->id,
+            'question_'.$withReflection->id.'_reflection' => 'Kept',
+            'question_'.$withoutReflection->id => $scaleOption->id,
+            'question_'.$withoutReflection->id.'_reflection' => 'Ignored',
+        ])
+        ->call('storeNext');
+
+    expect(Response::where('question_id', $withReflection->id)->value('textarea'))->toBe('Kept')
+        ->and(Response::where('question_id', $withoutReflection->id)->value('textarea'))->toBeNull();
+});

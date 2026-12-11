@@ -38,8 +38,6 @@ class Questions extends Component
     #[Locked]
     public $assessmentId;
 
-    protected $perPage = 3;
-
     protected $pageName = 'questionId';
 
     public ?array $data = [];
@@ -362,8 +360,8 @@ class Questions extends Component
             );
             $hasSavedResponse = true;
 
-            // Save optional reflection for scale questions
-            if ($question['response_type'] === ResponseType::TYPE_SCALE->value) {
+            // Save optional reflection for scale questions that allow one
+            if ($question['response_type'] === ResponseType::TYPE_SCALE->value && $question['allow_reflection']) {
 
                 $reflectionKey = $name.'_reflection';
                 $reflection = trim($this->data[$reflectionKey] ?? '');
@@ -632,14 +630,17 @@ class Questions extends Component
 
         $currentPage = $this->getPage($this->pageName);
 
+        // All of a node's questions are shown together on one page
+        $perPage = max($questions->count(), 1);
+
         $items = $questions
-            ->forPage($currentPage, $this->perPage)
+            ->forPage($currentPage, $perPage)
             ->values();
 
         return new LengthAwarePaginator(
             $items,
             $questions->count(),
-            $this->perPage,
+            $perPage,
             $currentPage,
             [
                 'path' => request()->url(),

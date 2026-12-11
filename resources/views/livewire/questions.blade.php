@@ -37,7 +37,7 @@
                             @endslot
                         @endcomponent
                         <hr class="nhsuk-u-margin-top-0">
-                        @if($question['component'] === \App\Enums\ResponseType::TYPE_SCALE->component())
+                        @if($question['allow_reflection'] && $question['component'] === \App\Enums\ResponseType::TYPE_SCALE->component())
                             @component('components.form.textarea', [
                                 'name' => $question['reflection'] ? 'data.' . $question['reflection'] : null,
                                 'class' => 'nhsuk-u-margin-bottom-0',
@@ -50,8 +50,8 @@
                                 @slot('hint')
                                 @endslot
                             @endcomponent
+                            <hr class="nhsuk-u-margin-top-0">
                         @endif
-                        <hr class="nhsuk-u-margin-top-0">
                     </div>
                 @endforeach
                 @if ($this->responses?->count())
