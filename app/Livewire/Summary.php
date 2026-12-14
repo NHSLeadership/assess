@@ -114,7 +114,7 @@ class Summary extends Component
     #[Computed]
     public function deferredQuestionNodes(): array
     {
-        $nodes = $this->nodes()?->values() ?? collect();
+        $nodes = $this->nodes?->values() ?? collect();
 
         if ($nodes->doesntContain(fn (Node $node) => $node->show_after_children)) {
             return [];
