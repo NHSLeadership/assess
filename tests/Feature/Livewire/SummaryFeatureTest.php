@@ -663,3 +663,47 @@ test('assessment completion notification is sent for a self assessment submissio
         0
     );
 });
+
+it('shows questions of a node set to show after child nodes below its children', function () {
+    $user = makeAuthUser();
+    $this->be($user);
+
+    $framework = Framework::factory()->create();
+    $assessment = Assessment::factory()->create([
+        'framework_id' => $framework->id,
+        'user_id' => $user->user_id,
+    ]);
+
+    $standard = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'name' => 'Standard heading',
+        'order' => 1,
+        'show_after_children' => true,
+    ]);
+    $competency = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'parent_id' => $standard->id,
+        'order' => 1,
+    ]);
+    $nextStandard = Node::factory()->create([
+        'framework_id' => $framework->id,
+        'order' => 2,
+    ]);
+
+    foreach ([[$standard, 'Standard comment'], [$competency, 'Competency rating'], [$nextStandard, 'Next standard question']] as [$node, $title]) {
+        Question::factory()->create([
+            'node_id' => $node->id,
+            'title' => $title,
+            'response_type' => 'textarea',
+            'active' => true,
+        ]);
+    }
+
+    $component = Livewire::test(Summary::class, [
+        'assessmentId' => $assessment->id,
+        'frameworkId' => $framework->id,
+    ])
+        ->assertSeeInOrder(['Standard heading', 'Competency rating', 'Standard comment', 'Next standard question']);
+
+    expect(substr_count($component->html(), 'Standard comment'))->toBe(1);
+});

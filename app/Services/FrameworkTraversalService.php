@@ -51,13 +51,19 @@ class FrameworkTraversalService
 
         $walk = function (Collection $nodes) use (&$walk, &$ordered, $childrenMap): void {
             foreach ($nodes as $node) {
-                if ($node->has_active_questions) {
+                $after = (bool) $node->show_after_children;
+
+                if ($node->has_active_questions && ! $after) {
                     $ordered->push($node);
                 }
 
                 $children = $childrenMap[$node->id] ?? collect();
                 if ($children->isNotEmpty()) {
                     $walk($children);
+                }
+
+                if ($node->has_active_questions && $after) {
+                    $ordered->push($node);
                 }
             }
         };
@@ -68,31 +74,13 @@ class FrameworkTraversalService
     }
 
     /**
-     * Return nodes in true depth-first order, restricted to nodes
-     * that have at least one active question.
+     * Return nodes in depth-first order, restricted to nodes that have at
+     * least one active question. Nodes flagged with show_after_children
+     * are placed after their descendants instead of before them.
      */
     public function orderedQuestionNodes(int $frameworkId): Collection
     {
-        [, $childrenMap, $roots] = $this->loadFrameworkGraph($frameworkId);
-
-        $ordered = collect();
-
-        $walk = function (Collection $nodes) use (&$walk, &$ordered, $childrenMap): void {
-            foreach ($nodes as $node) {
-                if ($node->has_active_questions) {
-                    $ordered->push($node);
-                }
-
-                $children = $childrenMap[$node->id] ?? collect();
-                if ($children->isNotEmpty()) {
-                    $walk($children);
-                }
-            }
-        };
-
-        $walk($roots);
-
-        return $ordered->values();
+        return $this->orderedQuestionNodesFromGraph(...$this->loadFrameworkGraph($frameworkId));
     }
 
     /**
@@ -106,7 +94,7 @@ class FrameworkTraversalService
         // Start with the ordered question nodes…
         $questionNodes = $this->orderedQuestionNodesFromGraph($all, $childrenMap, $roots);
 
-        // …then compute the closure of all ancestors for those nodes.git status
+        // …then compute the closure of all ancestors for those nodes.
         $keepIds = collect();
         foreach ($questionNodes as $node) {
             $current = $node;

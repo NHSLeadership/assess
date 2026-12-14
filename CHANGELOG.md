@@ -4,6 +4,11 @@
 # Assessment tool
 
 ---
+### v2.2.10
+> Updated: 14.12.2026
+1. Add an option to show a node's questions (e.g. a standard's comment box) after its child nodes in the questions and summary pages
+
+---
 ### v2.2.9
 > Updated: 11.12.2026
 1. Add a "Show optional reflection box" toggle to scale questions (on by default), so admins can choose which questions show the optional comment box
