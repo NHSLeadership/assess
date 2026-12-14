@@ -4,6 +4,11 @@
 # Assessment tool
 
 ---
+### v2.2.12
+> Updated: 21.12.2026
+1. Add an option to show a node's questions (e.g. a standard's comment box) after its child nodes in the questions and summary pages
+
+---
 ### v2.2.11
 > Updated: 21.12.2026
 1. Fix /admin showing the Filament login page instead of redirecting to Auth0 on staging and production
