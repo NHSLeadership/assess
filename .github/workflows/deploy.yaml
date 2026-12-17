@@ -4,40 +4,14 @@ on:
   release:
     types: [published]
 
-env:
-  PROJECT: assess
-  ECR_URI: ${{ secrets.AWS_ECR_ACCOUNT_ID }}.dkr.ecr.eu-west-2.amazonaws.com
+permissions: {}
 
 jobs:
-  update-helm-chart:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.CICD_APP_ID }}
-          private-key: ${{ secrets.CICD_APP_PKEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: "helm-charts"
-
-      - name: Checkout helm-charts repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: nhsleadership/helm-charts
-          token: ${{ steps.app-token.outputs.token }}
-
-      - name: update tags in Helm chart
-        uses: mikefarah/yq@c445872bc57a912fb752f753abb620fd249f8f09 # v4.55.1
-        with:
-          cmd: |
-            yq e -i '.image.tag = "main-${{ github.sha }}"' charts/assess/values.yaml
-            yq e -i '.appVersion = "${{ github.event.release.tag_name }}"' charts/assess/Chart.yaml
-            yq e -i '.version |= (split(".") | .[-1] |= ((. tag = "!!int") + 1) | join("."))' charts/assess/Chart.yaml
-  
-      - name: Push default image tag for Helm chart.
-        run: |
-          git config --global user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
-          git config --global user.name "${{ steps.app-token.outputs.app-slug }}[bot]"
-          git commit -am 'assess: updating to ${{ github.event.release.tag_name }}'
-          git push
+  deploy:
+    permissions: {}
+    uses: NHSLeadership/.github/.github/workflows/helm-release-deploy.yml@b8ca1d085ff0e6ded28ef6f51f51c6347e8fe62f # main
+    with:
+      project: assess
+    secrets:
+      CICD_APP_ID: ${{ secrets.CICD_APP_ID }}
+      CICD_APP_PKEY: ${{ secrets.CICD_APP_PKEY }}
