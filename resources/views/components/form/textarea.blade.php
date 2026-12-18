@@ -61,5 +61,5 @@
         >
             {{ old($name) }}
         </textarea>
-        <br/>
+
 </div>

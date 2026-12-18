@@ -23,6 +23,11 @@ class Node extends Model implements Auditable
         'description',
         'colour',
         'order',
+        'show_after_children',
+    ];
+
+    protected $casts = [
+        'show_after_children' => 'boolean',
     ];
 
     public function framework(): BelongsTo
