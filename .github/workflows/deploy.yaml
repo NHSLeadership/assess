@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   deploy:
     permissions: {}
-    uses: NHSLeadership/.github/.github/workflows/helm-release-deploy.yml@b8ca1d085ff0e6ded28ef6f51f51c6347e8fe62f # main
+    uses: NHSLeadership/.github/.github/workflows/helm-release-deploy.yml@38e4da48fbac60c341a72b528f14366a8004b6cd # main
     with:
       project: assess
     secrets:
