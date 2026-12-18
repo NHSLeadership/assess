@@ -4,6 +4,13 @@
 # Assessment tool
 
 ---
+### v2.2.10
+> Updated: 18.12.2026
+1. Update chart.js to 4.6.3
+2. Pin GitHub Actions to commit SHAs and use the shared build and deploy workflows
+3. Rebuilt on the patched nhsl-ubuntu-phpv2 base image (PHP 8.4.29, with the fixes for CVE-2026-151113, CVE-2026-150630, CVE-2026-128988, CVE-2026-151070 and CVE-2026-150691; supercronic built with Go 1.27.5)
+
+---
 ### v2.2.9
 > Updated: 11.12.2026
 1. Add a "Show optional reflection box" toggle to scale questions (on by default), so admins can choose which questions show the optional comment box
