@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: NHSLeadership/.github/.github/workflows/laravel-image-build.yml@38e4da48fbac60c341a72b528f14366a8004b6cd # main
+    uses: NHSLeadership/.github/.github/workflows/laravel-image-build.yml@a82417a98edb6a53620457418615e849023bbd73 # main
     with:
       project: assess
     secrets:
