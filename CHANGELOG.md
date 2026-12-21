@@ -4,6 +4,12 @@
 # Assessment tool
 
 ---
+### v2.2.11
+> Updated: 21.12.2026
+1. Fix /admin showing the Filament login page instead of redirecting to Auth0 on staging and production
+2. Update Composer dependencies to fix security advisories (Laravel 13.48.0, Symfony 8.2.x, Guzzle 8.8.1 and others)
+
+---
 ### v2.2.10
 > Updated: 18.12.2026
 1. Update chart.js to 4.6.3

@@ -67,7 +67,6 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
-            ->login()
             ->authGuard('auth0-session');
     }
 }
