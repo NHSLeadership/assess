@@ -15,7 +15,7 @@
         "filament/spatie-laravel-settings-plugin": "^5.12.2",
         "flowframe/laravel-trend": "^0.5",
         "jeffersongoncalves/filament-umami": "3.x-dev",
-        "laravel/framework": "^13.42.0",
+        "laravel/framework": "^13.48.0",
         "laravel/pennant": "^1.27.0",
         "laravel/tinker": "^3.1.0",
         "livewire/volt": "^1.11.2",
