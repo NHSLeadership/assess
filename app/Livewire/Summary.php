@@ -104,6 +104,56 @@ class Summary extends Component
             ->values();
     }
 
+    /**
+     * Nodes flagged with show_after_children have their questions shown
+     * after their last displayed descendant. Returns a map of that descendant's
+     * id to the deferred nodes, innermost first.
+     *
+     * @return array<int, list<Node>>
+     */
+    #[Computed]
+    public function deferredQuestionNodes(): array
+    {
+        $nodes = $this->nodes?->values() ?? collect();
+
+        if ($nodes->doesntContain(fn (Node $node) => $node->show_after_children)) {
+            return [];
+        }
+
+        $parentIds = Node::where('framework_id', $this->frameworkId)->pluck('parent_id', 'id');
+
+        $isDescendant = function (int $id, int $ancestorId) use ($parentIds): bool {
+            while (($id = $parentIds[$id] ?? null) !== null) {
+                if ($id === $ancestorId) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        $deferred = [];
+
+        foreach ($nodes as $index => $node) {
+            if (! $node->show_after_children) {
+                continue;
+            }
+
+            // Nodes are in depth-first order, so descendants directly follow their ancestor.
+            $lastDescendant = null;
+            for ($i = $index + 1; $i < $nodes->count() && $isDescendant($nodes[$i]->id, $node->id); $i++) {
+                $lastDescendant = $nodes[$i];
+            }
+
+            if ($lastDescendant !== null) {
+                $deferred[$lastDescendant->id] ??= [];
+                array_unshift($deferred[$lastDescendant->id], $node);
+            }
+        }
+
+        return $deferred;
+    }
+
     protected function nodeHasVisibleQuestions(Node $node): bool
     {
         $resolvedTexts = $this->resolvedQuestionTexts;

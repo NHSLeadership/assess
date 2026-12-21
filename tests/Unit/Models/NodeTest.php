@@ -13,6 +13,7 @@ test('node has expected fillable attributes', function () {
         'description',
         'colour',
         'order',
+        'show_after_children',
     ]);
 });
 
