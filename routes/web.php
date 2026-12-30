@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\AssessmentReportPdfController;
+use App\Http\Middleware\EnsureProfileIsComplete;
 use App\Livewire\AssessmentCompleted;
 use App\Livewire\AssessmentRaters;
 use App\Livewire\AssessmentReport;
@@ -12,6 +13,7 @@ use App\Livewire\FrameworkInstructions;
 use App\Livewire\Frameworks;
 use App\Livewire\Home;
 use App\Livewire\ManageRaterGroups;
+use App\Livewire\ProfileIncomplete;
 use App\Livewire\ReviewRequest;
 //use App\Livewire\SelectRater;
 use App\Livewire\Summary;
@@ -26,9 +28,12 @@ Route::any('/admin/login', fn(): \Illuminate\Routing\Redirector|\Illuminate\Http
 Route::group([
     'middleware' => [
         'auth',
+        EnsureProfileIsComplete::class,
         // 'can:users:manage',
     ],
 ], function (): void {
+    Route::get('/profile-incomplete', ProfileIncomplete::class)->name('profile-incomplete');
+
     Route::get('/assessments/{frameworkId?}', Frameworks::class)->name('frameworks');
     Route::get('/assessment-variants/{frameworkId?}/{assessmentId?}/{back?}', Variants::class)->name('variants');
     Route::get('/framework-instructions/{frameworkId?}/{assessmentId?}', FrameworkInstructions::class)->name('instructions');

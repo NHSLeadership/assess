@@ -24,6 +24,12 @@ return [
             'not_found' => 'Assessment not found or has been removed.',
         ],
     ],
+    'profile-incomplete' => [
+        'title' => 'Complete your profile',
+        'intro' => 'Before you can use this assessment tool, please complete the following details in the Profile system:',
+        'instructions' => 'Once you have updated your profile, return to this site to continue.',
+        'button' => 'Update my profile',
+    ],
     'frameworks' => [
         'title' => 'Frameworks',
         'content-title' => 'NHS Leadership and Management Assessment',
