@@ -4,6 +4,12 @@
 # Assessment tool
 
 ---
+### v2.2.12
+> Updated: 30.12.2026
+1. Update Livewire to 4.4.14 to fix a critical remote code execution flaw (GHSA-cj62-77f8-5j8p)
+2. Update Composer dependencies to fix other security advisories (egulias/email-validator, eloquent-power-joins, masterminds/html5, league/commonmark, Carbon, nette, OpenSpout, Laravel 13.50.0 and others)
+
+---
 ### v2.2.11
 > Updated: 21.12.2026
 1. Fix /admin showing the Filament login page instead of redirecting to Auth0 on staging and production
